@@ -107,6 +107,8 @@ TASKS: list[tuple[str, str]] = [
     ("vision",          "Analyse visuelle"),
     # Plan de feu (30/10/2026) : la mise en scène décrite en mots -> marques de la frise
     ("choreography",    "Mise en scène 3D (Claude chorégraphe)"),
+    # Raccord IA (19/11/2026) : l'assistant réalisateur des moods (core/mood_raccord)
+    ("raccord",         "Raccord IA (assistant réalisateur)"),
 ]
 
 
@@ -169,6 +171,7 @@ ANTHROPIC_OPTIMIZED: dict[str, str] = {
     "element_chat": "claude",
     "vision": "haiku",
     "choreography": "claude",
+    "raccord": "opus",
 }
 
 # Profil demandé par Matthieu : aucune tâche ne sort d'OpenAI.
@@ -186,6 +189,7 @@ OPENAI_OPTIMIZED: dict[str, str] = {
     "element_chat": "openai_terra",
     "vision": "openai_terra",
     "choreography": "openai_sol",
+    "raccord": "openai_sol",
 }
 
 PROFILES: dict[str, dict] = {

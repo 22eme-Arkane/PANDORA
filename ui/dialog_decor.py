@@ -360,7 +360,7 @@ class DecorDialog(QDialog):
 
         _m_row = QHBoxLayout()
         _m_row.setSpacing(8)
-        _m_lbl = _lbl("Image de départ")
+        _m_lbl = _lbl("Modèle")   # « Image de départ » datait des 7 vues (retirées le 29/10/2026)
         _m_lbl.setFixedWidth(130)
         _m_row.addWidget(_m_lbl)
         self._model_combo = QComboBox()
@@ -521,6 +521,15 @@ class DecorDialog(QDialog):
         # (addWidget(self._prompt, 1) plus haut), pas à un ressort en fin de
         # colonne qui le laisserait à 100 px sur une fiche presque vide.
 
+        # Mise en page COMMUNE des fenêtres « Éditer » (ui/element_form_layout, 19/11/2026) :
+        # les anciennes sections du décor sont vidées et leurs contrôles rangés comme ailleurs.
+        from ui.element_form_layout import harmonize_form
+        harmonize_form(self, lay,
+                       extra_sources=(self._sec_refs.body_layout(), self._sec_settings.body_layout(),
+                                      self._sec_creative.body_layout()),
+                       gen_extras=(self._gen_mode, self._reference_model_row,
+                                   self._reference_model_hint),
+                       drop_widgets=(self._sec_refs, self._sec_settings, self._sec_creative))
         scroll.setWidget(w)
         outer_lay.addWidget(scroll, 1)
 
@@ -577,6 +586,8 @@ class DecorDialog(QDialog):
         _action_lay.addLayout(_import_row)
 
         _action_lay.addWidget(price_lbl)
+        from ui.style_engine_price import follow_style_engine_price
+        follow_style_engine_price(price_lbl, self._model_combo)
         _action_lay.addWidget(self._progress)
         _action_lay.addWidget(self._status)
         from ui.visual_identity import make_identity_button
@@ -1107,6 +1118,8 @@ class DecorDialog(QDialog):
         _usage = self._ref_usage_combo.currentData() if hasattr(self, "_ref_usage_combo") else "inspiration"
         _valid_refs = [p for p in self._ref_paths if p and os.path.isfile(p)]
         _style_ref  = _valid_refs[0] if _valid_refs else ""
+        from core.style_ref_engines import is_style_ref
+        _style_from_refs = _usage == "style" or is_style_ref(_mk)
 
         if mode == "seven_views":
             from core.image_engines import short_label
@@ -1129,7 +1142,7 @@ class DecorDialog(QDialog):
                 self._progress.setVisible(False)
                 return
             import core.style as style_api
-            if _usage == "style":
+            if _style_from_refs:
                 suffix = ""
             else:
                 suffix = self._suffix_edit.toPlainText().strip() if hasattr(self, "_suffix_edit") else style_api.get_image_suffix()
@@ -1142,6 +1155,7 @@ class DecorDialog(QDialog):
             self._worker_gen = GenerateRoomViewsWorker(
                 prompt, name, model_key=_mk, style_suffix=suffix,
                 reference_model_key=_rk,
+                style_ref_paths=_valid_refs,
                 category=self._cat.currentText(),
                 aspect_ratio=self._ratio_combo.ratio(),
                 resolution=self._res_combo.resolution_key())
@@ -1156,11 +1170,12 @@ class DecorDialog(QDialog):
             self._status.setText("Génération du sheet 4 vues…")
             self._worker_gen = GenerateDecorSheetWorker(prompt, name, model_key=_mk,
                                                         num_images=_num,
+                                                        style_ref_paths=_valid_refs,
                                                         aspect_ratio=self._ratio_combo.ratio(),
                                                         resolution=self._res_combo.resolution_key())
         else:
             import core.style as style_api
-            if _usage == "style":
+            if _style_from_refs:
                 # Le style vient de l'image de référence — pas de suffix style combo
                 suffix = ""
             else:
@@ -1174,6 +1189,7 @@ class DecorDialog(QDialog):
                 full_prompt, name, subdir="decors",
                 model_key=_mk, num_images=_num,
                 ref_usage=_usage, style_ref_path=_style_ref,
+                style_ref_paths=_valid_refs,
                 subject_hint="film location / decor",
                 aspect_ratio=self._ratio_combo.ratio(),
                 resolution=self._res_combo.resolution_key(),

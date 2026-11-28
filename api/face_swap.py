@@ -65,8 +65,13 @@ class PixverseSwapWorker(QThread):
             if not (self._image and os.path.isfile(self._image)):
                 raise RuntimeError("Image de référence manquante.")
 
+            # Pixverse Swap plafonne à 720p : une source 4K ou ProRes est convertie ici
+            # (plus de refus global dans « Modifier des clips », 14/11/2026).
+            from core.video_utils import ensure_engine_video
+            clip = ensure_engine_video(self._video, emit=lambda m: self.progress.emit(5, m),
+                                       max_height=720) or self._video
             self.progress.emit(8, "Envoi du clip à fal.ai…")
-            v_url = fal_client.upload_file(self._video)
+            v_url = fal_client.upload_file(clip)
             self.progress.emit(18, "Envoi de l'image de référence…")
             i_url = fal_client.upload_file(self._image)
 

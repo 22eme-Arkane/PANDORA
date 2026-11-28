@@ -212,7 +212,11 @@ def edition_cinema_only():
     # menus de moteurs.
     # Build 2.7.1 (2026-11-14) : synchro labiale seule, lèvres HeyGen v3 / React-1,
     # H3 Max Recast avec les portraits du casting, Lucy Restyle, Aleph 2 via Runware.
-    assert VERSION.split("-")[0] == "2.7.1", f"version attendue 2.7.1[-suffixe], lue {VERSION}"
+    # Build 2.7.2 (2026-11-19, version perso non publiée) : 4K et tous formats dans
+    # « Modifier des clips », export « ambiance » du storyboard.
+    # Build 2.7.3 (2026-11-19, perso non publiée) : pitch deck lisible (polices en pixels,
+    # casting entier, ambiance 2 plans par page), fenêtres Éditer harmonisées, Raccord IA.
+    assert VERSION.split("-")[0] == "2.7.3", f"version attendue 2.7.3[-suffixe], lue {VERSION}"
     # ── UN SEUL numéro de version dans tout le produit ────────────────────────
     # Chaque endroit qui recopie le numéro à la main finit par diverger : la 2.0.0
     # est partie en build avec une charte d'utilisation estampillée 1.3.5, un .app
@@ -4811,13 +4815,14 @@ def fiche_decor_repliable_et_style_de_la_note():
     from ui.collapsible import CollapsibleSection
     dlg = DD.DecorDialog(None, item={"name": "Salon", "prompt": "un salon",
                                      "generated_images": []})
-    for attr in ("_sec_refs", "_sec_settings", "_sec_creative"):
+    # Depuis le 19/11/2026 (fenêtres Éditer harmonisées, ui/element_form_layout) :
+    # les menus de génération sont dans le bloc GÉNÉRATION, TOUJOURS visible au-dessus
+    # du prompt ; restent repliées les Références et le Suffixe de style.
+    for attr in ("_sec_refs", "_sec_suffix"):
         sec = getattr(dlg, attr, None)
         assert isinstance(sec, CollapsibleSection), (attr, "section absente")
         assert not sec.is_expanded(), (attr, "doit être REPLIÉE par défaut")
-    # Le prompt, lui, reste visible sans rien déplier.
     assert not dlg._prompt.isHidden(), "le prompt ne doit pas être replié"
-    # Les 5 menus vivent DANS la section réglages (et pas ailleurs).
     def _in_section(widget, section):
         p = widget.parent()
         while p is not None:
@@ -4825,16 +4830,16 @@ def fiche_decor_repliable_et_style_de_la_note():
                 return True
             p = p.parent()
         return False
-    for name, w in (("usage", dlg._ref_usage_combo), ("style", dlg._style_combo),
-                    ("mode", dlg._gen_mode), ("moteur", dlg._model_combo),
-                    ("format", dlg._ratio_combo), ("définition", dlg._res_combo)):
-        assert _in_section(w, dlg._sec_settings), \
-            (name, "doit être dans la section « Réglages de génération »")
+    for name, w in (("style", dlg._style_combo), ("mode", dlg._gen_mode),
+                    ("moteur", dlg._model_combo), ("format", dlg._ratio_combo),
+                    ("définition", dlg._res_combo)):
+        assert not _in_section(w, dlg._sec_refs) and not _in_section(w, dlg._sec_suffix),             (name, "doit rester visible, hors des sections repliées")
+    assert _in_section(dlg._ref_usage_combo, dlg._sec_refs), "usage : avec les références"
     # Replier/déplier agit réellement sur le corps.
-    dlg._sec_settings.set_expanded(True)
-    assert dlg._sec_settings.body().isVisibleTo(dlg), "déplier n'affiche pas le corps"
-    dlg._sec_settings.set_expanded(False)
-    assert not dlg._sec_settings.body().isVisibleTo(dlg), "replier ne masque pas"
+    dlg._sec_refs.set_expanded(True)
+    assert dlg._sec_refs.body().isVisibleTo(dlg), "déplier n'affiche pas le corps"
+    dlg._sec_refs.set_expanded(False)
+    assert not dlg._sec_refs.body().isVisibleTo(dlg), "replier ne masque pas"
 
     # Le prompt est ÉLASTIQUE (demande Matthieu 2026-07-31) : il prend la place
     # laissée libre quand tout est replié, et revient à son minimum une fois
@@ -4847,11 +4852,13 @@ def fiche_decor_repliable_et_style_de_la_note():
         "hauteur encore FIXE (setFixedHeight) : le prompt ne grandira jamais"
     dlg2 = DD.DecorDialog(None, item={"name": "S", "prompt": "p",
                                       "generated_images": []})
-    dlg2.resize(1200, 860)
+    # 1100 px : le bloc GÉNÉRATION (toujours visible depuis le 19/11/2026) occupe
+    # l'espace qui restait libre à 860 px ; on garde une marge à absorber.
+    dlg2.resize(1200, 1100)
     dlg2.show()
     QApplication.instance().processEvents()
     h_replie = dlg2._prompt.height()
-    for s in (dlg2._sec_refs, dlg2._sec_settings, dlg2._sec_creative):
+    for s in (dlg2._sec_refs, dlg2._sec_suffix):
         s.set_expanded(True)
     QApplication.instance().processEvents()
     h_deplie = dlg2._prompt.height()
@@ -16945,6 +16952,606 @@ def modifier_clips_synchro_seule_et_recast_14_11_2026():
     from core.i18n import _FR_TO_EN
     for s in ("Synchro labiale seule · garde l'image, cale les lèvres sur le son du clip", "Acteurs du casting…"):
         assert s in _FR_TO_EN, s
+
+
+@test
+def modifier_clips_4k_et_formats_par_moteur_14_11_2026():
+    """Matthieu (14/11/2026) : « le 4K est refusé ». L'ancien refus global (H.264 1080p,
+    < 50 Mo) datait de Seedance seul. Désormais chaque moteur reçoit un clip CONVERTI à ses
+    limites (jamais agrandi : 4K gardée chez Kling O3 4K) ; seule la durée hors bornes est
+    signalée avant tout envoi. ffmpeg simulé : aucun fichier n'est converti."""
+    import api.video_edit as VE
+    import core.video_utils as VU
+    from ui.tab_davinci_edit import TabDavinciEdit
+    assert all("input" in v for v in VE.EDIT_ENGINES.values()), "limites d'entrée pour chaque éditeur"
+    assert VE.input_limits("kling-o3-edit-4k")["max_h"] == 2160 and VE.input_limits("aleph-2")["max_mb"] == 32
+    assert VE.duration_problem("kling-o3-edit-pro", 20).endswith("15 s au plus")
+    assert VE.duration_problem("h3-max-recast", 3).endswith("au moins 5 s")
+    assert VE.duration_problem("kling-o3-edit-pro", 8) == "" and VE.duration_problem("lucy-restyle", 600) == ""
+    seen = []
+    old = VU.ensure_engine_video
+    try:
+        VU.ensure_engine_video = lambda p, emit=None, max_height=1080, max_seconds=0.0: (seen.append(max_height) or p)
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = os.path.join(tmp, "c.mp4")
+            open(clip, "wb").write(b"x" * 1000)
+            assert VE.conform_for_engine("kling-o3-edit-4k", clip) == clip and seen[-1] == 2160, "4K gardée"
+            assert VE.conform_for_engine("wan-2.7-edit", clip) == clip and seen[-1] == 1080
+    finally:
+        VU.ensure_engine_video = old
+    src = inspect.getsource(VE.VideoEditWorker)
+    assert src.count("conform_for_engine(self._key") == 2, "fal ET Runware convertissent avant l'envoi"
+    q = inspect.getsource(TabDavinciEdit._start_queue)
+    assert "size_mb > 50" not in q and "h > 1080" not in q, "plus de refus global"
+    assert "duration_problem" in q
+    import api.face_swap as FS, api.lipsync as LS
+    assert "max_height=720" in inspect.getsource(FS.PixverseSwapWorker.run)
+    assert "max_height=1080" in inspect.getsource(LS.LipSyncWorker._run)
+
+
+@test
+def pitch_deck_version_ambiance_19_11_2026():
+    """Demande Matthieu / Guillaume (19/11/2026) : en plus du dossier classique, un export
+    « ambiance » — une page par séquence, les moods en grand, la description du plan, sans fiche
+    technique. Le mood est lu là où la fenêtre Mood le range (aperçu actif), pas seulement
+    `image_path`."""
+    import core.pitch_deck as P
+    import core.storyboard as SB
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as tmp:
+        old = (SB._sb_dir, SB.load_apercus, SB.get_apercu_dir)
+        d = os.path.join(tmp, "apercus", "s2")
+        os.makedirs(d)
+        Image.new("RGB", (64, 36), (200, 50, 50)).save(os.path.join(d, "m.png"))
+        # état du module storyboard posé ici (d'autres tests le modifient)
+        SB._sb_dir = lambda: tmp
+        SB.get_apercu_dir = lambda sid: os.path.join(tmp, "apercus", sid)
+        SB.load_apercus = lambda sid: ({"paths": [os.path.join(d, "m.png")], "active_idx": 0} if sid == "s2"
+                                       else {"paths": [], "active_idx": 0})
+        try:
+            shots = [{"id": "s1", "seq_num": 1, "seq_name": "LE COL", "number": 1, "scene_title": "Vair observe",
+                      "comments": "Vair est assise sur un rocher et observe la vallée. " * 12},
+                     {"id": "s2", "seq_num": 1, "seq_name": "LE COL", "number": 2, "scene_title": "Le groupe"},
+                     {"id": "s3", "seq_num": 2, "seq_name": "LA VORACE", "number": 1, "scene_title": "Attaque"}]
+            assert P._mood_image(shots[1]).endswith("m.png") and P._mood_image(shots[0]) == ""
+            t = P._shot_text(shots[0], 140)
+            assert len(t) <= 140 and t.endswith("…"), t
+            classic = P._deck_pages({"name": "X"}, shots, [], [], "fr", "")
+            mood = P._deck_pages({"name": "X"}, shots, [], [], "fr", "", "mood")
+            assert len(mood) == 3, "couverture + UNE page par séquence"
+            out = P.export_pitch_deck_images(os.path.join(tmp, "deck"), project={"name": "X"}, shots=shots,
+                                             characters=[], decors=[], lang="fr", style="mood")
+            assert len(out) == 3 and all(os.path.isfile(x) for x in out)
+            P.export_pitch_deck_pdf(os.path.join(tmp, "d.pdf"), project={"name": "X"}, shots=shots,
+                                    characters=[], decors=[], lang="fr", style="mood")
+            assert os.path.getsize(os.path.join(tmp, "d.pdf")) > 1000 and len(classic) >= 2
+        finally:
+            SB._sb_dir, SB.load_apercus, SB.get_apercu_dir = old
+    import ui.page_storyboard as PS
+    src = inspect.getsource(PS.PageStoryboard._on_export_pitch_deck)
+    assert "Ambiance (moods)" in src and "style=style" in src
+    from core.i18n import _FR_TO_EN
+    assert "Ambiance (moods)" in _FR_TO_EN and "Quelle mise en page ?" in _FR_TO_EN
+
+
+@test
+def fiches_elements_export_pdf_19_11_2026():
+    """Demande Matthieu (19/11/2026) : exporter les fiches (casting, décors, accessoires,
+    véhicules, HMC) en PDF depuis le bouton Action, pour le dossier de production.
+    Couverture + planche contact (8 par page) + une page par fiche ; image entière ; textes en
+    pixels logiques (en points, les métriques ne suivaient pas le repère 1600×900 → coupés)."""
+    import core.element_sheets as ES
+    from PIL import Image
+    import re
+    with tempfile.TemporaryDirectory() as tmp:
+        tall = os.path.join(tmp, "t.png"); Image.new("RGB", (40, 60), (90, 90, 90)).save(tall)
+        wide = os.path.join(tmp, "w.png"); Image.new("RGB", (160, 90), (90, 90, 90)).save(wide)
+        chars = [{"id": f"c{i}", "name": f"Perso {i}", "role": "Secondaire", "image_path": tall,
+                  "description": "Visage marqué.", "personality": "Taciturne.", "prompt": "Long. " * 200}
+                 for i in range(9)]
+        assert len(ES.build_pages("characters", chars, "Film")) == 1 + 2 + 9
+        for kind, items in (("characters", chars),
+                            ("decors", [{"name": "Col", "category": "Extérieur", "prompt": "Un col.",
+                                         "image_path": wide}]),
+                            ("accessories", [{"name": "Couteau", "category": "Arme", "prompt": "Lame."}]),
+                            ("vehicles", [{"name": "Charrette", "category": "Autre", "prompt": "Bois."}]),
+                            ("hmc", [{"name": "Vareuse", "hmc_type": "Habit", "prompt": "Laine.",
+                                      "assigned_to": []}])):
+            out = ES.export_sheets_pdf(os.path.join(tmp, f"{kind}.pdf"), kind, items, project_name="Film")
+            # Pages comptées dans le fichier : QPdfDocument garde le PDF verrouillé sous
+            # Windows (WinError 32 au nettoyage du dossier temporaire, même après close()).
+            with open(out, "rb") as fh:
+                n_pages = len(re.findall(rb"/Type\s*/Page(?![s\w])", fh.read()))
+            assert n_pages == len(ES.build_pages(kind, items, "Film")), kind
+        try:
+            ES.export_sheets_pdf(os.path.join(tmp, "vide.pdf"), "decors", [])
+            raise AssertionError("une liste vide doit être refusée")
+        except ValueError:
+            pass
+    src = inspect.getsource(ES)
+    assert "setPixelSize" in src and "KeepAspectRatioByExpanding" not in src
+    import ui.page_castings, ui.page_decors, ui.page_accessories, ui.page_vehicles, ui.page_hmc
+    for mod, kind in ((ui.page_castings, "characters"), (ui.page_decors, "decors"),
+                      (ui.page_accessories, "accessories"), (ui.page_vehicles, "vehicles"),
+                      (ui.page_hmc, "hmc")):
+        assert f'make_export_button(self, "{kind}")' in inspect.getsource(mod), mod.__name__
+    from core.i18n import _FR_TO_EN
+    import ui.element_sheets_export as UE
+    for k in (UE.EXPORT_LABEL, "Exporter les fiches", "Aucune fiche à exporter.", "Fiches exportées ✓",
+              "FICHES DE PRODUCTION", "Personnalité", "Description visuelle détaillée", "personnages",
+              "accessoires", "élément HMC", "éléments HMC", "fiches"):
+        assert k in _FR_TO_EN, k
+
+
+@test
+def storyboard_vignettes_en_cache_sans_flash_19_11_2026():
+    """Constat Matthieu (19/11/2026) : « un flash à l'ouverture du storyboard ». Chaque ligne
+    décodait le mood ET le décor en pleine résolution (décor Seedream 3416×1920, 11 décors pour
+    54 plans) : 10,6 s de gel puis tout apparaissait d'un coup. Les vignettes passent par
+    ui/thumb_cache (format d'affichage, clé = date du fichier) et le tableau est gelé AVANT
+    d'être vidé."""
+    import re
+    import ui.page_storyboard as PS
+    import ui.page_storyboard_live as PSL
+    for mod in (PS, PSL):
+        src = inspect.getsource(mod)
+        assert not re.search(r"QPixmap\([\w.]+\)\.scaled\(", src), mod.__name__
+        assert "card_pixmap(" in src, mod.__name__
+    r = inspect.getsource(PS.PageStoryboard._render)
+    assert r.index("setUpdatesEnabled(False)") < r.index("deleteLater()"), "geler AVANT de vider"
+    assert "setUpdatesEnabled(_upd)" in r[:r.index("_ResizableHeader()")], "chemin vide : gel levé"
+    from PIL import Image
+    from ui.thumb_cache import card_pixmap
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "m.png")
+        Image.new("RGB", (3416, 1920), (40, 80, 120)).save(p)
+        a = card_pixmap(p, 86, 58)
+        assert a is not None and (a.width(), a.height()) == (86, 58)
+        assert card_pixmap(p, 86, 58).cacheKey() == a.cacheKey(), "2e lecture = cache"
+
+
+@test
+def raccord_ia_moods_19_11_2026():
+    """Raccord IA (idée Matthieu, 19/11/2026) : avant chaque mood, une IA de vision relit le
+    mood du plan PRÉCÉDENT et ajoute au prompt ce qui doit rester raccord. Options : appliquer
+    automatiquement ou proposer, joindre le mood précédent en image, modèle (Opus par défaut).
+    Corrige au passage le compositeur qui annonçait un décor décoché (« Figure n » décalées)."""
+    import core.mood_raccord as MR
+    import core.mood_refs as RF
+    import core.storyboard as SB
+    from PIL import Image
+    # Section : ajoutée, jamais empilée, retirable.
+    p1 = MR.apply_to_prompt("A wide shot.", "Same low sun from the right.")
+    assert p1.count(MR.SECTION_TITLE) == 1
+    assert MR.apply_to_prompt(p1, "Hood down.").count(MR.SECTION_TITLE) == 1
+    assert "Hood down." in MR.apply_to_prompt(p1, "Hood down.") and "low sun" not in MR.apply_to_prompt(p1, "Hood down.")
+    assert MR.strip_section(p1) == "A wide shot."
+    with tempfile.TemporaryDirectory() as tmp:
+        img = os.path.join(tmp, "prev.png"); Image.new("RGB", (64, 36)).save(img)
+        shots = [{"id": "a", "seq_num": 1, "number": 1, "scene_title": "Vair sur le rocher"},
+                 {"id": "b", "seq_num": 1, "number": 2, "scene_title": "Le groupe arrive"},
+                 {"id": "c", "seq_num": 2, "number": 3, "scene_title": "Le col"}]
+        old = SB.load_apercus
+        SB.load_apercus = lambda sid: {"paths": [img] if sid in ("a", "b") else [], "active_idx": 0}
+        calls = []
+
+        def fake(model, system, messages, max_tokens=0, task=None):
+            calls.append((model, task, [b.get("type") for b in messages[0]["content"]]))
+            return ('Voici : {"continuity": true, "reason_fr": "même scène", '
+                    '"summary_fr": "Soleil bas à droite.", "directives_en": "Keep the low sun\\n on the right.", '
+                    '"issues_fr": ""}')
+        try:
+            assert MR.previous_shot(shots[1], shots)["id"] == "a"
+            assert MR.analyze(shots[0], shots, chat_fn=fake)["status"] == "sans_precedent"
+            r = MR.analyze(shots[2], shots, chat_fn=fake)
+            assert r["status"] == "rupture" and not calls, "nouvelle séquence : aucun appel payé"
+            r = MR.analyze(shots[1], shots, model="opus", chat_fn=fake)
+            assert r["status"] == "raccord" and r["prev_mood"] == img and r["prev_id"] == "a"
+            assert calls == [("opus", "raccord", ["image", "text"])]
+            assert "\n" not in MR.section(r["directives_en"]).strip().split("\n", 1)[1]
+            # Références : décor décoché → ni envoyé NI annoncé ; raccord joint en cohérence.
+            s = {"id": "b", "character_ids": [], "decor_id": "",
+                 "_ref_opts": {"decor": False}, "_continuity_ref": img}
+            plan = RF.reference_plan(s)
+            assert [x.kind for x in plan] == [RF.KIND_CONTINUITY]
+            assert RF.KIND_CONTINUITY in RF.CONSISTENCY_KINDS
+            assert "plan précédent" in plan[0].role_en() or "PRÉCÉDENT" in plan[0].role_en()
+        finally:
+            SB.load_apercus = old
+    assert '"_ref_opts"' in inspect.getsource(SB.save_shot) and '"_continuity_ref"' in inspect.getsource(SB.save_shot)
+    import core.ai_registry as AR
+    assert ("raccord", "Raccord IA (assistant réalisateur)") in AR.TASKS
+    assert AR.ANTHROPIC_OPTIMIZED["raccord"] == "opus" and MR.DEFAULT_MODEL == "opus"
+    import core.ai_provider as AP
+    assert hasattr(AP, "chat_engine")
+    import api.apercu as A
+    run = inspect.getsource(A.MoodBatchWorker.run)
+    for k in ('"raccord"', '"raccord_auto"', '"raccord_image"', '"raccord_model"', "apply_to_prompt",
+              '_ref_opts', "_continuity_ref"):
+        assert k in run, k
+    import ui.page_storyboard as PS
+    src = inspect.getsource(PS)
+    assert "_opt_raccord_model" in src and '"raccord_model"' in src
+    import ui.dialog_apercu as DA
+    d = inspect.getsource(DA.MoodDialog)
+    assert "_btn_raccord" in d and "_cb_decor_ref" in d and "_cb_prev_mood" in d
+    assert '_opts.update(self._shot.get("_ref_opts")' in d
+
+
+@test
+def fenetres_editer_harmonisees_19_11_2026():
+    """Demande Matthieu (19/11/2026) : les 5 fenêtres « Éditer » avaient deux structures, et le
+    MODÈLE était tout en bas (hors de l'écran). Même ordre partout : identité → GÉNÉRATION
+    (modèle, style, format) → Prompt → Références / Suffixe repliables → Liberté créative."""
+    from PyQt6.QtWidgets import QApplication, QLabel
+    QApplication.instance() or QApplication([])
+    import core.config as CFG
+    _old_save = CFG.save_config
+    CFG.save_config = lambda *a, **k: None
+    from ui.dialog_character import CharacterDialog
+    from ui.dialog_decor import DecorDialog
+    from ui.dialog_accessory import AccessoryDialog
+    from ui.dialog_hmc import HMCDialog
+    from ui.dialog_vehicle import VehicleDialog
+    try:
+        for cls, kw in ((CharacterDialog, {}), (DecorDialog, {}), (AccessoryDialog, {}),
+                        (HMCDialog, {}), (VehicleDialog, {})):
+            dlg = cls(None, **kw)
+            dlg.resize(1400, 900)
+            dlg.show()
+            QApplication.processEvents()
+            style = getattr(dlg, "_style_combo", None) or getattr(dlg, "_portrait_style_combo")
+            y = lambda w: w.mapTo(dlg, w.rect().topLeft()).y()
+            gen = [l for l in dlg.findChildren(QLabel) if l.objectName() == "element_form_gen_title"]
+            assert len(gen) == 1, cls.__name__
+            # Le modèle, le style et le format sont AU-DESSUS du prompt, visibles sans défiler.
+            for w in (dlg._model_combo, style, dlg._ratio_combo):
+                assert y(gen[0]) < y(w) < y(dlg._prompt), (cls.__name__, w)
+                assert y(w) < 700, (cls.__name__, "hors de l'écran", y(w))
+            assert y(dlg._prompt) < y(dlg._sec_refs) < y(dlg._sec_suffix) < y(dlg._creative), cls.__name__
+            assert dlg._sec_refs.body().isAncestorOf(dlg._refs_scroll), cls.__name__
+            assert dlg._sec_refs.body().isAncestorOf(dlg._ref_usage_combo), cls.__name__
+            assert dlg._sec_suffix.body().isAncestorOf(dlg._suffix_edit), cls.__name__
+            assert not dlg._sec_suffix.is_expanded(), "suffixe replié par défaut"
+            assert not any((l.text() or "").startswith("Prompt pour") for l in dlg.findChildren(QLabel)
+                           if l.isVisible()), cls.__name__
+            dlg.close()
+    finally:
+        CFG.save_config = _old_save
+    from core.i18n import _FR_TO_EN
+    for k in ("GÉNÉRATION", "✎  Suffixe de style (modifiable)", "🖼  Références visuelles"):
+        assert k in _FR_TO_EN, k
+
+
+@test
+def pitch_deck_lisible_2_7_3():
+    """Retour Matthieu (19/11/2026) sur le pitch deck : titres coupés en bas, descriptions
+    tronquées, casting recadré sur les jambes, version ambiance pas assez différente. Polices
+    en PIXELS du repère 1600×900 (en points, mesure 96 dpi ≠ dessin 150 dpi), image ENTIÈRE
+    dans les cartes, casting 5 colonnes, ambiance 2 plans par page, texte ajusté."""
+    import re
+    import core.pitch_deck as P
+    src = inspect.getsource(P)
+    assert not re.search(r'QFont\("[^"]+",\s*\d', src), "plus aucune police en points"
+    assert "setPixelSize" in inspect.getsource(P._qf)
+    assert "KeepAspectRatioByExpanding" not in inspect.getsource(P._draw_card), "carte = image entière"
+    assert "_chunk(seq, 2)" in src and "cols=5" in src
+    from PyQt6.QtGui import QImage, QPainter
+    from PyQt6.QtCore import QRectF
+    img = QImage(400, 200, QImage.Format.Format_RGB32)
+    p = QPainter(img)
+    try:
+        long = "mot " * 400
+        P._fit_text(p, QRectF(0, 0, 300, 60), long, 12, 7)   # ne lève pas, finit par « … »
+        p.setFont(P._qf("Segoe UI", 24, True))
+        assert p.fontMetrics().height() >= 40, "titre de page ≈ 42 px dans le repère logique"
+    finally:
+        p.end()
+    shots = [{"id": f"s{i}", "seq_num": 1, "seq_name": "A", "number": i, "scene_title": "x"}
+             for i in range(1, 6)]
+    old = P._mood_image
+    P._mood_image = lambda s: ""
+    try:
+        pages = P._deck_pages({"name": "X"}, shots, [], [], "fr", "", "mood")
+    finally:
+        P._mood_image = old
+    assert len(pages) == 1 + 3, "couverture + 5 plans à 2 par page = 3 pages"
+
+
+@test
+def recraft_v4_styles_references_22_11_2026():
+    """Recraft V4 Styles : les références de style PARTENT (Studio Images, Moods, fiches),
+    rien ne part sans elles, le coût affiché inclut la création du style, et Recraft
+    V4.1 ne bouge pas. fal simulé, réseau coupé, aucune génération."""
+    import base64, io, socket, types
+    from PIL import Image
+    import requests as _rq
+    from core import image_engines as IE, image_call as IC, spend as SP
+    from core import style_ref_engines as SRE, mood_refs as MR
+    from core.config import get_image_price, get_image_endpoint
+    from core.i18n import _FR_TO_EN
+    import core.lang as LG
+    import api.apercu as A
+    import api.nano_banana as NB
+    import api.image_prompt as IP
+
+    STD, PRO = "recraft/v4/style/text-to-image", "recraft/v4/style/pro/text-to-image"
+
+    # 1. Requête, plafond, tailles de la liste Recraft
+    urls = [f"data:image/png;base64,R{i}" for i in range(12)]
+    ep, a, kind = IE.build_request("recraft_styles", "p", (1920, 1080), "2K", urls)
+    assert (ep, kind) == (STD, "raster")
+    assert a == {"prompt": "p", "image_size": {"width": 1344, "height": 768},
+                 "image_urls": urls[:10], "style_match": "precise"}, a
+    ep, a, _ = IE.build_request("recraft_styles_pro", "p", (1800, 1200), "1K", urls[:4])
+    assert ep == PRO and a["image_urls"] == urls[:4]
+    assert a["image_size"] == {"width": 2560, "height": 1664}, a["image_size"]
+    for k in ("recraft_styles", "recraft_styles_pro"):
+        try:
+            IE.build_request(k, "p", (1024, 1024), "1K", [])
+            raise AssertionError(k + " : requête sans référence acceptée")
+        except ValueError as e:
+            assert str(e) in _FR_TO_EN, "message non traduit"
+        assert IE.ref_support(k)["hint"] in _FR_TO_EN, "aide non traduite"
+        assert not IE.is_edit_capable(k), "un moteur de style n'édite pas une façade"
+        assert k not in [x for x, _ in IE.prompt_only_engine_choices()], "menu sans références"
+        assert k not in IE._SE.sweep_engines(), "Recraft V4.1 reste le représentant du balayage"
+
+    # 2. Coûts, et Recraft V4.1 inchangé
+    for k, p, e in (("recraft_styles", 0.04, STD), ("recraft_styles_pro", 0.105, PRO)):
+        assert A._image_price_hint(k) == p
+        assert get_image_price({"image_model": k}) == f"~${p:g}"
+        assert get_image_endpoint({"image_model": k}) == e
+    assert IE.build_request("recraft", "p", (1920, 1080), "2K", urls) == (
+        "fal-ai/recraft/v4.1/text-to-image",
+        {"prompt": "p", "image_size": {"width": 1920, "height": 1080}}, "raster")
+    assert IE.ref_support("recraft")["max"] == 0
+
+    td = tempfile.mkdtemp(prefix="pandora_recraft_styles_")
+    def img(name, fmt, size=(400, 300), mode="RGB"):
+        p = os.path.join(td, name)
+        Image.new(mode, size, (200, 80, 20, 90) if mode == "RGBA" else (200, 80, 20)).save(p, fmt)
+        return p
+    def decode(u):
+        head, b64 = u.split(",", 1)
+        return head, Image.open(io.BytesIO(base64.b64decode(b64)))
+
+    png, jpg = img("a.png", "PNG"), img("b.jpg", "JPEG")
+    bmp, webp = img("c.bmp", "BMP"), img("faux.png", "WEBP")
+    big, tiny = img("grand.png", "PNG", (6000, 1500), "RGBA"), img("petit.png", "PNG", (100, 120))
+
+    # 3. Encodage : formats et dimensions acceptés, transparence gardée
+    enc = IE.style_ref_encoder()
+    assert enc(png) == "data:image/png;base64," + base64.b64encode(open(png, "rb").read()).decode()
+    assert enc(bmp).startswith("data:image/jpeg"), "BMP refusé par fal : à convertir"
+    assert enc(webp).startswith("data:image/webp"), "type lu dans le fichier, pas l'extension"
+    head, im = decode(enc(big))
+    assert head.startswith("data:image/png") and im.mode == "RGBA" and max(im.size) <= 4096
+    assert min(decode(enc(tiny))[1].size) >= 256
+
+    buf = io.BytesIO()
+    Image.new("RGB", (1344, 768), (9, 9, 9)).save(buf, "WEBP")
+    calls, uploads, costs, errors = [], [], [], []
+    fake_fal = types.ModuleType("fal_client")
+    fake_fal.upload = lambda *a, **k: uploads.append(a)
+    def sub(ep, arguments=None, *a, **k):
+        calls.append((ep, arguments))
+        return {"images": [{"url": "http://x/i.webp"}], "style_id": "s"}
+    def no_net(*a, **k):
+        raise AssertionError("appel réseau pendant le test")
+
+    old = (NB._img_subscribe, A._img_subscribe, IC.subscribe, _rq.get, SP.record,
+           LG.translate_to_english, NB.load_config, NB._project_images_dir,
+           NB.analyze_style_for_image, socket.socket.connect, IP.compose)
+    old_fal, old_key = sys.modules.get("fal_client"), os.environ.get("FAL_KEY")
+    try:
+        sys.modules["fal_client"] = fake_fal
+        socket.socket.connect = no_net
+        NB._img_subscribe = A._img_subscribe = IC.subscribe = sub
+        _rq.get = lambda *a, **k: types.SimpleNamespace(content=buf.getvalue())
+        SP.record = lambda *a, **k: costs.append(a[3])
+        LG.translate_to_english = lambda t: t
+        NB.load_config = lambda: {"api_key": "cle-test", "anthropic_key": "x", "image_model": "nb2"}
+        NB._project_images_dir = lambda sub_: td
+        NB.analyze_style_for_image = no_net     # inutile : le moteur reçoit les images
+
+        # 4. Studio Images : worker complet, lot mêlé
+        studio = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio_images")
+        if studio not in sys.path:
+            sys.path.insert(0, studio)
+        import imagegen as IG
+        done = []
+        w = IG.ImageWorker("cle-test", "recraft_styles", "p", "1K", [png, bmp], td, (1920, 1080),
+                           engine_keys=["recraft_styles", "recraft"])
+        w.done.connect(done.extend)
+        w._real()
+        assert [c[0] for c in calls] == [STD, "fal-ai/recraft/v4.1/text-to-image"], calls
+        assert calls[0][1]["image_urls"] == [enc(png), enc(bmp)]
+        assert "image_urls" not in calls[1][1]
+        with Image.open(done[0]) as im:
+            assert im.size == (1920, 1080)
+
+        # 5. Moods : images envoyées, plan d'architecte exclu, pas de consigne d'édition
+        del calls[:]
+        out = A.run_generation_engine("recraft_styles_pro", "a scene", td, "cle-test", lambda m: None,
+                                      ref_images=[png], inspiration_refs=[jpg], floor_plan=bmp)
+        assert calls[-1][0] == PRO and calls[-1][1]["image_urls"] == [enc(png), enc(jpg)]
+        assert calls[-1][1]["prompt"] == "a scene", calls[-1][1]["prompt"]
+        assert costs == [0.105] and not uploads
+        with Image.open(out) as im:
+            assert im.size == (1920, 1080), "recadré au format promis"
+        del calls[:]
+        for key in ("", "cle-test"):     # même refus en simulation et en réel
+            try:
+                A.run_generation_engine("recraft_styles", "p", td, key, lambda m: None, floor_plan=bmp)
+                raise AssertionError("Mood sans image de style accepté")
+            except ValueError:
+                pass
+        composed, failed = [], []
+        IP.compose = lambda *a, **k: composed.append(a)
+        b = A.MoodBatchWorker([{"id": "sans_ref", "number": 1}], {"engine": "recraft_styles"})
+        b.shot_failed.connect(lambda sid, err: failed.append(err))
+        b.run()
+        assert failed and not calls and not composed, "refus AVANT composition IA et génération"
+        import core.decors as DC
+        old_fp, DC.floor_plan_for_shot = DC.floor_plan_for_shot, lambda s: bmp
+        try:
+            shot = {"reference_images": [jpg]}
+            assert MR.paths_of(MR.reference_plan(shot, is_mapping=False)) == [jpg, bmp]
+            assert MR.paths_of(MR.reference_plan(shot, is_mapping=False, style_only=True)) == [jpg]
+        finally:
+            DC.floor_plan_for_shot = old_fp
+
+        # 6. Fiches : les trois workers, et 7 vues
+        refs = [png, jpg]
+        sent = [enc(png), enc(jpg)]
+        for w in (
+            NB.GenerateItemWorker("lamp", "lampe", model_key="recraft_styles", ref_usage="style",
+                                  style_ref_path=png, style_ref_paths=refs),
+            NB.GenerateItemWorker("town", "ville", subdir="decors", model_key="recraft_styles",
+                                  num_images=2, style_ref_paths=refs),
+            NB.GeneratePortraitWorker("hero", "heros", model_key="recraft_styles", ref_usage="style",
+                                      style_ref_path=png, style_ref_paths=refs),
+            NB.GenerateDecorSheetWorker("town", "ville", model_key="recraft_styles", style_ref_paths=refs),
+        ):
+            del calls[:]
+            w.failed.connect(errors.append)
+            w._real("cle-test")
+            assert not errors, errors
+            assert calls and all(c[0] == STD and c[1]["image_urls"] == sent for c in calls), type(w).__name__
+            p = calls[0][1]["prompt"].lower()
+            assert "photograph" not in p and "photoreal" not in p, (type(w).__name__, p)
+
+        del calls[:]
+        old_sleep, NB.time.sleep = NB.time.sleep, lambda s: None
+        try:
+            w = NB.GenerateRoomViewsWorker("town", "ville", model_key="recraft_styles",
+                                           reference_model_key="nb2", style_ref_paths=refs)
+            w.failed.connect(errors.append)
+            w._real("cle-test")
+        finally:
+            NB.time.sleep = old_sleep
+        assert not errors, errors
+        assert calls[0][0] == STD and calls[0][1]["image_urls"] == sent, "plan d'ensemble stylé"
+        assert len(calls) == 8 and all(c[0] == "fal-ai/nano-banana-2/edit" for c in calls[1:])
+        assert not any("photorealistic" in c[1]["prompt"] for c in calls)
+
+        # Sans référence : refus immédiat, zéro appel
+        for cls in (NB.GenerateItemWorker, NB.GeneratePortraitWorker,
+                    NB.GenerateDecorSheetWorker, NB.GenerateRoomViewsWorker):
+            del calls[:], errors[:]
+            w = cls("p", "n", model_key="recraft_styles")
+            w.failed.connect(errors.append)
+            w.run()
+            assert len(errors) == 1 and not calls, cls.__name__
+        # « Fidélité exacte » garde Nano Banana 2 Edit
+        w = NB.GenerateItemWorker("p", "n", model_key="recraft_styles", ref_usage="fidelity",
+                                  style_ref_path=png)
+        assert w._style_engine({}) == ""
+    finally:
+        (NB._img_subscribe, A._img_subscribe, IC.subscribe, _rq.get, SP.record,
+         LG.translate_to_english, NB.load_config, NB._project_images_dir,
+         NB.analyze_style_for_image, socket.socket.connect, IP.compose) = old
+        if old_fal is None:
+            sys.modules.pop("fal_client", None)
+        else:
+            sys.modules["fal_client"] = old_fal
+        if old_key is None:
+            os.environ.pop("FAL_KEY", None)
+        else:
+            os.environ["FAL_KEY"] = old_key
+
+
+@test
+def recraft_v4_styles_boutons_des_fiches_22_11_2026():
+    """Le bouton Générer des cinq fiches transmet TOUTES les références au worker,
+    et les menus sans zone de références ne proposent pas ces moteurs."""
+    import importlib
+    from PIL import Image
+    from PyQt6.QtWidgets import QWidget
+    import api.nano_banana as NB
+    td = tempfile.mkdtemp(prefix="pandora_recraft_fiches_")
+    refs = []
+    for i in range(3):
+        refs.append(os.path.join(td, f"r{i}.png"))
+        Image.new("RGB", (300, 300), (i * 60, 20, 90)).save(refs[-1])
+    got = []
+
+    class _Sig:
+        def connect(self, *a):
+            pass
+
+    class _Fake:
+        progress = finished = multi_finished = failed = views_finished = _Sig()
+
+        def __init__(self, *a, **k):
+            got.append((a, k))
+
+        def start(self):
+            pass
+
+    names = ("GenerateItemWorker", "GeneratePortraitWorker",
+             "GenerateDecorSheetWorker", "GenerateRoomViewsWorker")
+    cases = [("accessory", "AccessoryDialog", None), ("hmc", "HMCDialog", None),
+             ("vehicle", "VehicleDialog", None), ("decor", "DecorDialog", "single"),
+             ("decor", "DecorDialog", "sheet"), ("decor", "DecorDialog", "seven_views"),
+             ("character", "CharacterDialog", None)]
+    saved = []
+    try:
+        mods = [NB] + [importlib.import_module("ui.dialog_" + c[0]) for c in cases]
+        for mod in dict.fromkeys(mods):
+            for n in names:
+                if hasattr(mod, n):
+                    saved.append((mod, n, getattr(mod, n)))
+                    setattr(mod, n, _Fake)
+        for short, cls, mode in cases:
+            d = getattr(importlib.import_module("ui.dialog_" + short), cls)(None)
+            d._prompt.setPlainText("sujet de test")
+            d._ref_paths = list(refs)
+            i = d._model_combo.findData("recraft_styles_pro")
+            assert i >= 0, short + " : moteur absent du menu"
+            from PyQt6.QtWidgets import QLabel
+            avant = [x.text() for x in d.findChildren(QLabel)]
+            d._model_combo.setCurrentIndex(i)
+            prix = [x.text() for x in d.findChildren(QLabel) if "/ image" in x.text()]
+            assert prix == ["💰  Recraft V4 Styles Pro (fal.ai) : ~$0.105 / image"], (short, prix)
+            d._model_combo.setCurrentIndex(d._model_combo.findData("nb2"))
+            assert [t for t in avant if "/ image" in t] ==                 [x.text() for x in d.findChildren(QLabel) if "/ image" in x.text()], short
+            d._model_combo.setCurrentIndex(i)
+            d._suffix_edit.setPlainText("SUFFIXE_PHOTO")
+            if mode:
+                d._gen_mode.setCurrentIndex(d._gen_mode.findData(mode))
+            del got[:]
+            d._start_generation() if short == "character" else d._on_generate()
+            assert len(got) == 1, (short, mode)
+            a, k = got[0]
+            assert k.get("style_ref_paths") == refs, (short, mode, k)
+            assert k.get("model_key") == "recraft_styles_pro", (short, mode)
+            assert "SUFFIXE_PHOTO" not in a[0] and not k.get("style_suffix"), (short, mode)
+            d.deleteLater()
+    finally:
+        for mod, n, v in reversed(saved):
+            setattr(mod, n, v)
+
+    from ui.dialog_room_variations import RoomVariationsDialog
+    from ui.decor_swap_options import __file__ as _swap_file
+    import ui.dialog_extract_generate as EG
+    for path in (_swap_file, EG.__file__,
+                 importlib.import_module(RoomVariationsDialog.__module__).__file__):
+        with open(path, encoding="utf-8-sig") as f:
+            assert "prompt_only_engine_choices()" in f.read(), path
+
+    import ui.page_storyboard as PS
+    old_la, PS.sb_api.load_apercus = PS.sb_api.load_apercus, lambda sid: {"paths": [], "active_idx": 0}
+    try:
+        host = QWidget()
+        dlg = PS._MoodBatchDialog(host, [{"id": "a", "number": 1, "scene_title": "T"}])
+        dlg._opt_engine.setCurrentIndex(dlg._opt_engine.findData("recraft_styles"))
+        assert dlg._opt_chars.isEnabled() and not dlg._opt_floor.isEnabled()
+        dlg._opt_engine.setCurrentIndex(dlg._opt_engine.findData("nb2"))
+        assert dlg._opt_floor.isEnabled()
+    finally:
+        PS.sb_api.load_apercus = old_la
 
 
 if __name__ == "__main__":

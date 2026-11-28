@@ -1188,6 +1188,9 @@ class CharacterDialog(QDialog):
 
         lay.addStretch()
 
+        # Mise en page COMMUNE des fenêtres « Éditer » (ui/element_form_layout, 19/11/2026).
+        from ui.element_form_layout import harmonize_form
+        harmonize_form(self, lay, gen_extras=(self._gen_mode_combo, self._gen_mode_hint))
         scroll.setWidget(w)
         outer_lay.addWidget(scroll, 1)
 
@@ -1199,6 +1202,8 @@ class CharacterDialog(QDialog):
         _action_lay.setSpacing(6)
         _action_lay.addLayout(_gen_row)
         _action_lay.addWidget(price_lbl)
+        from ui.style_engine_price import follow_style_engine_price
+        follow_style_engine_price(price_lbl, self._model_combo)
         _action_lay.addWidget(self._progress)
         _action_lay.addWidget(self._status)
         from ui.visual_identity import make_identity_button
@@ -1745,7 +1750,10 @@ class CharacterDialog(QDialog):
         _ref_usage   = self._ref_usage_combo.currentData() if hasattr(self, "_ref_usage_combo") else "inspiration"
         _valid_refs  = [p for p in self._ref_paths if p and os.path.isfile(p)]
         _style_ref   = _valid_refs[0] if _valid_refs else ""
-        if _ref_usage == "style":
+        from core.style_ref_engines import is_style_ref
+        _style_engine = is_style_ref(
+            self._model_combo.currentData() if hasattr(self, "_model_combo") else None)
+        if _ref_usage == "style" or _style_engine:
             suffix = ""
         else:
             suffix = self._suffix_edit.toPlainText().strip() if hasattr(self, "_suffix_edit") else style_api.get_image_suffix()
@@ -1791,6 +1799,7 @@ class CharacterDialog(QDialog):
                 full_prompt, name, gen_mode=gen_mode,
                 model_key=_model_key, num_images=_num_images,
                 ref_usage=_ref_usage, style_ref_path=_style_ref,
+                style_ref_paths=_valid_refs,
                 aspect_ratio=self._ratio_combo.ratio(),
                 resolution=self._res_combo.resolution_key(),
             )

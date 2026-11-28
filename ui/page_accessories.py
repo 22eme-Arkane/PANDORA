@@ -272,8 +272,10 @@ class PageAccessories(QWidget):
         # ── Bouton « Action » (2026-07-22, même principe que le Storyboard) :
         # Sauvegarder, Ouvrir, Créer un accessoire, Tout supprimer (rouge).
         from ui.widgets import make_actions_menu_button
+        from ui.element_sheets_export import make_export_button   # 19/11/2026
         self._btn_actions = make_actions_menu_button(
-            bar, [self._btn_save_file, self._btn_open_file, btn_new],
+            bar, [self._btn_save_file, self._btn_open_file, btn_new,
+                  make_export_button(self, "accessories")],
             red_entry=btn_del_all)
         lay.addWidget(self._btn_actions)
         lay.addStretch(1)

@@ -1,3 +1,54 @@
+## 2.7.3 · 2026-11-19
+
+**Un pitch deck lisible de bout en bout, et le Live qui reste en Live.**
+
+- **PANDORA | Live : un nouveau projet reste un projet Live.** Créé depuis la page Projets
+  du Live, il était enregistré comme projet Cinéma et l'application rebasculait en Cinéma.
+
+- **Plus aucun texte coupé dans le pitch deck** : titres de pages, noms des décors et
+  descriptions des plans tiennent en entier (les titres passent sur deux lignes, les
+  descriptions s'ajustent au lieu d'être tronquées).
+- **Le casting en entier** : chaque fiche personnage est montrée complète, cinq par rangée,
+  au lieu d'être recadrée sur les jambes.
+- **Version « ambiance » vraiment en grand** : deux plans par page, images quatre fois plus
+  grandes, la description complète de chaque plan dessous.
+- **Recraft V4 Styles** : un moteur qui copie le STYLE d'images de référence (Studio Images,
+  Moods et fiches). Les images jointes fixent le style, pas le sujet ; rien ne part sans
+  elles, et le coût affiché inclut la création du style.
+
+## 2.7.2 · 2026-11-19
+
+**Le Raccord IA, la 4K dans « Modifier des clips », et un storyboard « ambiance ».**
+
+- **Raccord IA, l'assistant réalisateur des moods.** Dans « Générer les Moods », une case
+  fait relire à l'IA le mood du plan précédent avant chaque plan : s'il y a continuité, elle
+  relève la lumière, la météo, le décor, l'état des costumes et le côté des personnages, et
+  l'ajoute au prompt. Au choix : correction appliquée ou seulement proposée, mood précédent
+  joint ou non en image, analyse par Opus, Sonnet ou Haiku. La fenêtre Mood d'un plan a son
+  bouton « Raccord IA ».
+- **La fenêtre Mood d'un plan peut ne pas envoyer l'image du décor** (case « Envoyer la
+  référence du décor »), comme la génération en lot. Et une case décochée n'est plus
+  annoncée au moteur : les images annoncées correspondent toujours à celles envoyées.
+
+- **Les clips 4K et tous les formats sont acceptés** dans « Modifier des clips » (ProRes,
+  MOV…). PANDORA les convertit pour chaque moteur : la 4K est gardée là où elle est
+  possible (Kling O3), réduite ailleurs. Seule une durée hors des limites du moteur est
+  signalée, avant tout envoi.
+- **Export du storyboard en version « ambiance ».** Le bouton Pitch deck propose deux mises
+  en page : la classique, et « Ambiance » — une page par séquence, les moods en grand et la
+  description de chaque plan, sans fiche technique. Les moods sont pris dans la fenêtre Mood.
+- **Les fenêtres « Éditer » rangées de la même façon partout** (personnages, décors,
+  accessoires, HMC, véhicules) : l'identité, puis un bloc GÉNÉRATION toujours visible en haut
+  — modèle, style d'image, format —, le prompt, et les références et le suffixe de style dans
+  des sections repliables. On voit enfin avec quel moteur on génère sans faire défiler.
+- **Les fiches en PDF pour le dossier de production.** Le bouton Action des Castings, Décors,
+  Accessoires, Véhicules et HMC propose « Exporter les fiches en PDF » : une couverture, une
+  planche contact, puis une page par fiche avec son image entière et ses descriptions.
+- **Storyboard plus rapide à ouvrir, sans flash.** Les vignettes des moods et des décors sont
+  gardées en mémoire au format d'affichage au lieu d'être relues en pleine résolution à chaque
+  ouverture (54 plans : de 10 s à moins d'une demi-seconde), et le tableau ne se vide plus à
+  l'écran avant de se redessiner.
+
 ## 2.7.1 · 2026-11-14
 
 **Recaler les lèvres d'un plan revoicé, et remplacer les acteurs par leurs photos.**

@@ -105,14 +105,14 @@ class RoomVariationsDialog(QDialog):
             f"color:{CP['text_primary']};selection-background-color:{CP['accent_dim']};}}"
         )
         from core.config import load_config
-        from core.image_engines import engine_choices, reference_engine_choices
+        from core.image_engines import prompt_only_engine_choices, reference_engine_choices
         source = next((d for d in self._decors if d.get("room_view") == "Ensemble"),
                       self._decors[0] if self._decors else {})
 
         engines_row = QHBoxLayout()
         engines_row.addWidget(QLabel(translate("Image de départ")))
         self._model_combo = QComboBox()
-        for key, label in engine_choices():
+        for key, label in prompt_only_engine_choices():
             self._model_combo.addItem(label, key)
         idx = self._model_combo.findData(
             source.get("image_model_key") or load_config().get("image_model", "nb2"))

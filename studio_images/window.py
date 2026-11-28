@@ -1105,7 +1105,7 @@ class StudioImagesPanel(QWidget):
         # Support des références par ce moteur
         if hasattr(self, "_refs_hint"):
             sup = engines.ref_support(key)
-            self._refs_hint.setText(sup.get("hint", ""))
+            self._refs_hint.setText(_tr(sup.get("hint", "")))
             supports = sup.get("max", 0) > 0
             color = CP["text_secondary"] if supports else CP["orange"]
             self._refs_hint.setStyleSheet(f"color: {color}; font-size: 11px;")
@@ -1598,6 +1598,10 @@ class StudioImagesPanel(QWidget):
     def _generate(self):
         prompt = self._prompt_or_warn()
         if prompt:
+            sup = engines.ref_support(self._model.currentData())
+            if sup.get("style_only") and not any(os.path.isfile(p) for p in self._ref_paths):
+                QMessageBox.information(self, "Studio Images", _tr(sup["missing"]))
+                return
             self._launch_image_worker(prompt, count=self._count.value(),
                                       busy_msg="Génération…")
 

@@ -852,7 +852,7 @@ class LiveWindow(QMainWindow):
         # Page Projets (réintroduite 2026-07-23) — même page que le Cinéma ;
         # le switch recrée la fenêtre via main._on_switch.
         from ui.page_projects import PageProjects
-        _projects = PageProjects(self._project)
+        _projects = PageProjects(self._project, mode="live")   # projets créés ici = Live
         # Un projet sans champ « mode » reste dans l'édition courante (Live).
         _projects.switch_requested.connect(
             lambda d: self.switch_requested.emit({**d, "mode": d.get("mode", "live")}))

@@ -1,3 +1,52 @@
+## 2.7.3 · 2026-11-19
+
+**A pitch deck that reads from start to finish, and Live stays Live.**
+
+- **PANDORA | Live: a new project stays a Live project.** Created from Live's Projects page,
+  it was saved as a Cinéma project and the application switched back to Cinéma.
+
+- **No more cut-off text in the pitch deck**: page titles, location names and shot
+  descriptions fit entirely (titles wrap onto two lines, descriptions adjust instead of being
+  truncated).
+- **The whole cast**: each character sheet is shown complete, five per row, instead of being
+  cropped to the legs.
+- **A truly large "mood" version**: two shots per page, images four times bigger, each shot's
+  full description underneath.
+- **Recraft V4 Styles**: an engine that copies the STYLE of reference images (Studio Images,
+  Moods and sheets). The attached images set the style, not the subject; nothing is sent
+  without them, and the price shown includes creating the style.
+
+## 2.7.2 · 2026-11-19
+
+**AI continuity, 4K in "Edit clips", and a "mood" storyboard.**
+
+- **AI continuity, the assistant director for moods.** In "Generate Moods", a box has the AI
+  review the previous shot's mood before each shot: if there is continuity, it notes the
+  light, weather, set, state of the costumes and which side the characters are on, and adds
+  it to the prompt. Options: correction applied or only suggested, previous mood sent as an
+  image or not, analysis by Opus, Sonnet or Haiku. A single shot's Mood window has its own
+  "AI continuity" button.
+- **A single shot's Mood window can leave out the set image** ("Send the set reference"
+  box), like batch generation. And an unticked box is no longer announced to the engine:
+  the images announced always match the images sent.
+
+- **4K clips and all formats are accepted** in "Edit clips" (ProRes, MOV…). PANDORA converts
+  them for each engine: 4K is kept where possible (Kling O3), reduced elsewhere. Only a
+  duration outside the engine's limits is reported, before anything is sent.
+- **Storyboard export, "mood" version.** The Pitch deck button offers two layouts: the
+  classic one, and "Mood" — one page per sequence, the mood images large and each shot's
+  description, without technical sheets. Moods are taken from the Mood window.
+- **The "Edit" windows are laid out the same way everywhere** (characters, locations, props,
+  HMC, vehicles): identity, then a GENERATION block always visible at the top — model, image
+  style, format —, the prompt, and the references and style suffix in collapsible sections.
+  You can finally see which engine you generate with, without scrolling.
+- **Sheets as PDF for the production file.** The Action button of Cast, Locations, Props,
+  Vehicles and HMC offers "Export sheets as PDF": a cover, a contact sheet, then one page per
+  sheet with its full image and descriptions.
+- **Storyboard opens faster, with no flash.** Mood and location thumbnails are kept in memory
+  at display size instead of being re-read at full resolution on every opening (54 shots:
+  from 10 s to under half a second), and the table no longer empties on screen before redrawing.
+
 ## 2.7.1 · 2026-11-14
 
 **Re-sync the lips of a re-voiced shot, and replace actors with their photos.**

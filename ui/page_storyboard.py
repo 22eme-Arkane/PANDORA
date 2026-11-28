@@ -322,11 +322,8 @@ def _decor_picker_dialog(parent: QWidget, current_decor_id: str) -> dict | None:
             thumb.setFixedSize(40, 34)
             d_img = decor.get("image_path", "")
             if d_img and os.path.isfile(d_img):
-                pix = QPixmap(d_img).scaled(
-                    40, 34, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-                pix = pix.copy((pix.width()-40)//2, (pix.height()-34)//2, 40, 34)
+                from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+                pix = card_pixmap(d_img, 40, 34) or QPixmap()
                 thumb.setPixmap(pix)
                 thumb.setStyleSheet("border-radius:4px;")
             else:
@@ -996,12 +993,12 @@ class _ShotRow(QFrame):
         active_idx = min(apercu_data.get("active_idx", 0), max(0, len(apercu_paths) - 1))
         active_path = apercu_paths[active_idx] if apercu_paths else ""
         if active_path:
-            pix = QPixmap(active_path).scaled(
-                86, 58,
-                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            pix = pix.copy((pix.width()-86)//2, (pix.height()-58)//2, 86, 58)
+            # Vignette mise en cache au format d'affichage (ui/thumb_cache) : un
+            # mood Seedream fait 3416×1920 et chaque ligne le décodait en entier
+            # à CHAQUE ouverture de l'onglet — 54 plans ≈ 8 s de gel, puis tout
+            # le tableau apparaissait d'un coup (le « flash », Matthieu 19/11/2026).
+            from ui.thumb_cache import card_pixmap
+            pix = card_pixmap(active_path, 86, 58) or QPixmap()
             img_lbl.setPixmap(pix)
             img_lbl.setStyleSheet(f"background:{CP['bg3']};border:none;")
         else:
@@ -1459,12 +1456,9 @@ class _ShotRow(QFrame):
         d_thumb = QLabel()
         d_thumb.setFixedSize(38, 30)
         if d_img and os.path.isfile(d_img):
-            d_pix = QPixmap(d_img).scaled(
-                38, 30, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            d_pix = d_pix.copy((d_pix.width()-38)//2, (d_pix.height()-30)//2, 38, 30)
-            d_thumb.setPixmap(d_pix)
+            # Même cache : 11 décors partagés par 54 plans étaient décodés 54 fois.
+            from ui.thumb_cache import card_pixmap
+            d_thumb.setPixmap(card_pixmap(d_img, 38, 30) or QPixmap())
             d_thumb.setStyleSheet("border-radius:3px;background:transparent;")
         else:
             d_thumb.setStyleSheet(f"background:{CP['bg3']};border-radius:3px;border:none;")
@@ -1705,12 +1699,8 @@ class _ShotRow(QFrame):
         if not _alive(self) or not _alive(getattr(self, "_apercu_lbl", None)):
             return
         if image_path and os.path.isfile(image_path):
-            pix = QPixmap(image_path).scaled(
-                86, 58,
-                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            pix = pix.copy((pix.width()-86)//2, (pix.height()-58)//2, 86, 58)
+            from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+            pix = card_pixmap(image_path, 86, 58) or QPixmap()
             self._apercu_lbl.setPixmap(pix)
             self._apercu_lbl.setStyleSheet(f"background:{CP['bg3']};border:none;")
         else:
@@ -2082,7 +2072,10 @@ class _MoodBatchDialog(QDialog):
         super().__init__(parent)
         from ui.styles import PANDORA_STYLESHEET
         self.setWindowTitle(translate("✦ Génération des Moods"))
-        self.setMinimumSize(480, 600)
+        # Plus haute depuis le Raccord IA (19/11/2026) : à 600 px, la liste des plans
+        # et les sous-options s'écrasaient. Ajustée à l'écran, centrée.
+        from ui.widgets import fit_dialog_to_screen
+        fit_dialog_to_screen(self, 0.34, 0.88, 520, 780)
         self.setStyleSheet(PANDORA_STYLESHEET + f"QDialog{{background:{CP['bg1']};}}")
         self._shots = shots
         self._has_mood: set[str] = set()
@@ -2270,13 +2263,74 @@ class _MoodBatchDialog(QDialog):
             # qui savent ÉDITER une image — grisées pour ceux qui les ignorent.
             try:
                 from core.image_engines import ref_support as _rs
-                _has_ref = _rs(self._opt_engine.currentData() or "nb2").get("max", 0) > 0
+                _sup = _rs(self._opt_engine.currentData() or "nb2")
+                _has_ref = _sup.get("max", 0) > 0
+                _style_only = bool(_sup.get("style_only"))
             except Exception:
-                _has_ref = True
+                _has_ref, _style_only = True, False
             for _c in self._ref_opts:
                 _c.setEnabled(_has_ref)
+            if _style_only:
+                self._opt_floor.setEnabled(False)   # jamais envoyé comme image de style
         self._opt_engine.currentIndexChanged.connect(_sync_engine_opts)
         _sync_engine_opts()
+
+        # ── Raccord IA — l'assistant réalisateur (demande Matthieu 19/11/2026) ──
+        # Avant chaque plan, une IA de vision relit le mood du plan PRÉCÉDENT et,
+        # s'il y a continuité, ajoute au prompt ce qui doit rester raccord
+        # (core/mood_raccord). Les plans sont traités dans l'ordre du storyboard.
+        lay.addWidget(_sep())
+        self._opt_raccord = QCheckBox(translate(
+            "🎬  Raccord IA — vérifier la continuité avec le mood du plan précédent"))
+        self._opt_raccord.setToolTip(translate(
+            "Avant chaque plan, l'IA relit le mood du plan précédent. S'il y a "
+            "continuité (même séquence, pas d'ellipse), elle relève la lumière, la "
+            "météo, le décor, l'état des costumes et le côté des personnages, et "
+            "l'ajoute au prompt. Un appel d'analyse par plan."))
+        self._opt_raccord_auto = QCheckBox(translate(
+            "Appliquer la correction automatiquement (sinon : proposée dans la fenêtre Mood)"))
+        self._opt_raccord_img = QCheckBox(translate(
+            "Joindre aussi le mood du plan précédent en image au moteur"))
+        self._opt_raccord_img.setToolTip(translate(
+            "Plus fidèle pour la lumière et le décor, mais peut figer la composition. "
+            "Sans cette case, seul le texte du raccord est envoyé."))
+        for _cb in (self._opt_raccord, self._opt_raccord_auto, self._opt_raccord_img):
+            _cb.setStyleSheet(_cb_style)
+        self._opt_raccord.setChecked(False)
+        self._opt_raccord_auto.setChecked(True)
+        self._opt_raccord_img.setChecked(False)
+        lay.addWidget(self._opt_raccord)
+        _rac_sub = QVBoxLayout()
+        _rac_sub.setContentsMargins(22, 0, 0, 0)
+        _rac_sub.setSpacing(6)
+        _rac_sub.addWidget(self._opt_raccord_auto)
+        _rac_sub.addWidget(self._opt_raccord_img)
+        _rm_row = QHBoxLayout()
+        _rm_row.setSpacing(8)
+        _rm_lbl = QLabel(translate("Analyse"))
+        _rm_lbl.setStyleSheet(
+            f"color:{CP['text_dim']};font-size:11px;background:transparent;")
+        _rm_lbl.setFixedWidth(50)
+        _rm_row.addWidget(_rm_lbl)
+        from core.mood_raccord import MODEL_CHOICES as _RAC_MODELS
+        self._opt_raccord_model = QComboBox()
+        for _k, _lbl in _RAC_MODELS:
+            self._opt_raccord_model.addItem(translate(_lbl), _k)
+        self._opt_raccord_model.setFixedHeight(28)
+        _rm_row.addWidget(self._opt_raccord_model, 1)
+        _rac_sub.addLayout(_rm_row)
+        lay.addLayout(_rac_sub)
+
+        def _sync_raccord(*_a):
+            _on = self._opt_raccord.isChecked()
+            for _w in (self._opt_raccord_auto, self._opt_raccord_img,
+                       self._opt_raccord_model, _rm_lbl):
+                _w.setEnabled(_on)
+            # L'image du plan précédent n'a de sens que si la correction s'applique.
+            self._opt_raccord_img.setEnabled(_on and self._opt_raccord_auto.isChecked())
+        self._opt_raccord.toggled.connect(_sync_raccord)
+        self._opt_raccord_auto.toggled.connect(_sync_raccord)
+        _sync_raccord()
 
         lay.addWidget(_sep())
 
@@ -3509,20 +3563,36 @@ class PageStoryboard(QWidget):
         except Exception:
             proj_name = ""
         safe = "".join(c for c in (proj_name or "PANDORA") if c.isalnum() or c in " -_").strip() or "PANDORA"
-        default_path = os.path.join(os.path.expanduser("~"), f"{safe} - pitch deck.pdf")
+        # Deux mises en page (19/11/2026) : la classique (fiche par plan) ou « ambiance » —
+        # une page par séquence, les moods en grand, quelques mots par plan.
+        box = QMessageBox(self)
+        box.setWindowTitle(translate("Pitch deck"))
+        box.setText(translate("Quelle mise en page ?"))
+        box.setInformativeText(translate("Classique : couverture, casting, décors et découpage plan par plan. "
+                                         "Ambiance : une page par séquence, les moods en grand et la "
+                                         "description de chaque plan, sans fiche technique."))
+        b_classic = box.addButton(translate("Classique"), QMessageBox.ButtonRole.AcceptRole)
+        b_mood = box.addButton(translate("Ambiance (moods)"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(translate("Annuler"), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() not in (b_classic, b_mood):
+            return
+        style = "mood" if box.clickedButton() is b_mood else "classic"
+        default_path = os.path.join(os.path.expanduser("~"),
+                                    f"{safe} - {'storyboard ambiance' if style == 'mood' else 'pitch deck'}.pdf")
         _F_PDF  = "PDF (*.pdf)"
         _F_PNG  = translate("Images PNG (*.png)")
         _F_HTML = translate("Présentation HTML (*.html)")
+        _filters = f"{_F_PDF};;{_F_PNG}" if style == "mood" else f"{_F_PDF};;{_F_PNG};;{_F_HTML}"
         path, sel = QFileDialog.getSaveFileName(
-            self, translate("Exporter le pitch deck"), default_path,
-            f"{_F_PDF};;{_F_PNG};;{_F_HTML}")
+            self, translate("Exporter le pitch deck"), default_path, _filters)
         if not path:
             return
         # Format déduit de l'extension saisie, sinon du filtre choisi.
         low = path.lower()
         if   low.endswith(".pdf"):  fmt = "pdf"
         elif low.endswith(".png"):  fmt = "png"
-        elif low.endswith(".html") or low.endswith(".htm"): fmt = "html"
+        elif (low.endswith(".html") or low.endswith(".htm")) and style != "mood": fmt = "html"
         elif sel == _F_PNG:  fmt = "png"
         elif sel == _F_HTML: fmt = "html"
         else:                fmt = "pdf"
@@ -3538,9 +3608,9 @@ class PageStoryboard(QWidget):
                           shots=shots, characters=_ca.list_characters(),
                           decors=_dc.list_decors())
             if fmt == "pdf":
-                written = pdk.export_pitch_deck_pdf(path, **kwargs)
+                written = pdk.export_pitch_deck_pdf(path, style=style, **kwargs)
             elif fmt == "png":
-                imgs = pdk.export_pitch_deck_images(path, **kwargs)
+                imgs = pdk.export_pitch_deck_images(path, style=style, **kwargs)
                 written = imgs[0] if imgs else path
             else:
                 written = pdk.export_pitch_deck(path, **kwargs)
@@ -3584,12 +3654,20 @@ class PageStoryboard(QWidget):
         order = sb_api.load_col_order(len(_COLS), _DEFAULT_COL_ORDER)
         _col_order[:] = order
 
+        # Affichage GELÉ dès le vidage : vider puis reconstruire à découvert
+        # laissait peindre un tableau vide entre les deux (flash à l'ouverture).
+        # Le gel est levé dans le `finally` plus bas, ou ici sur le chemin vide.
+        from ui.thumb_cache import ensure_cache_size
+        ensure_cache_size()
+        _upd = self._list_container.updatesEnabled()
+        self._list_container.setUpdatesEnabled(False)
         while self._list_lay.count():
             item = self._list_lay.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
         if not self._all_shots:
+            self._list_container.setUpdatesEnabled(_upd)
             no_version = not self._active_version_id or self._active_version_id == DEFAULT_VERSION_ID
             # Pas de tableau → zone tableau ENTIÈREMENT masquée (scroll +
             # scrollbar) ; message et bouton centrés dans la fenêtre (porté du
@@ -3639,8 +3717,6 @@ class PageStoryboard(QWidget):
         # faux ; l'ordre des widgets de cette liste est un contrat, pas un
         # détail. Le gain de vitesse passe donc par le gel des repaints
         # ci-dessous, qui ne touche ni à l'ordre ni à la structure.
-        _upd = self._list_container.updatesEnabled()
-        self._list_container.setUpdatesEnabled(False)
         try:
             for shot in self._all_shots:
                 row = _ShotRow(shot, decors_cache=decors_cache)
@@ -3999,7 +4075,21 @@ class PageStoryboard(QWidget):
             "vehicles":   dlg._opt_vehicles.isChecked(),
             "hmc":        dlg._opt_hmc.isChecked(),
             "floor_plan": dlg._opt_floor.isChecked(),
+            # Raccord IA (core/mood_raccord, 19/11/2026)
+            "raccord":       dlg._opt_raccord.isChecked(),
+            "raccord_auto":  dlg._opt_raccord_auto.isChecked(),
+            "raccord_image": dlg._opt_raccord_img.isChecked(),
+            "raccord_model": dlg._opt_raccord_model.currentData() or "",
         }
+        # Le raccord lit le mood du plan PRÉCÉDENT : les plans partent donc dans
+        # l'ordre du storyboard, quel que soit l'ordre de sélection.
+        if _mood_opts["raccord"]:
+            def _ord(_s):
+                try:
+                    return (int(_s.get("seq_num") or 0), int(_s.get("number") or 0))
+                except (TypeError, ValueError):
+                    return (0, 0)
+            selected = sorted(selected, key=_ord)
 
         # Garde-fou : sans clé fal.ai, un moteur fal échoue silencieusement — on
         # le dit clairement plutôt que d'afficher un faux « Moods générés ». Testé

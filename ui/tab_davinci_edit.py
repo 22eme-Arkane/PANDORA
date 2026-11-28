@@ -2152,40 +2152,28 @@ class TabDavinciEdit(QScrollArea):
                                 "Importez et sélectionnez au moins un clip avant de lancer la file.")
             return
 
-        # Validation du format : H.264 720p, fichier < 50 MB
-        invalid_clips = []
-        for clip_idx, _card in selected:
-            clip = self._clips_data[clip_idx]
-            fp = clip.get("file_path", "")
-            name = clip.get("name", f"Clip {clip_idx + 1}")
-            if fp and os.path.isfile(fp):
-                size_mb = os.path.getsize(fp) / (1024 * 1024)
-                if size_mb > 50:
-                    invalid_clips.append(f"{name}  ({size_mb:.0f} MB)")
-                    continue
-                res = clip.get("resolution", "")
-                if res:
-                    try:
-                        parts = res.replace(" ", "").lower().split("x")
-                        if len(parts) == 2:
-                            h = int(parts[1])
-                            if h > 1080:
-                                invalid_clips.append(f"{name}  ({res})")
-                    except (ValueError, IndexError):
-                        pass
-        if invalid_clips:
-            QMessageBox.warning(
-                self,
-                "Format non supporté",
-                "Pour le moment, seuls les clips exportés en H.264 1080p (ou inférieur) "
-                "et inférieurs à 50 MB peuvent être envoyés à Seedance.\n"
-                "(PANDORA les convertit ensuite lui-même aux limites du moteur : "
-                "720p et 15 s pour Seedance 2.0.)\n\n"
-                "Veuillez ré-exporter les clips suivants depuis DaVinci Resolve "
-                "en H.264 1080p avant de relancer :\n\n"
-                + "\n".join(f"  • {c}" for c in invalid_clips)
-            )
-            return
+        # Format et définition : plus de refus global (l'ancien plafond « H.264 1080p,
+        # < 50 Mo » datait de Seedance seul — Matthieu 14/11/2026 : « le 4K est refusé »).
+        # Chaque moteur reçoit un clip converti à SES limites (api/video_edit
+        # .conform_for_engine, api/real pour Seedance) : une source 4K part en 4K chez
+        # Kling O3 4K, réduite ailleurs. Seule la DURÉE n'est jamais corrigée en silence :
+        # un clip hors des bornes du moteur est signalé ici, avant tout envoi.
+        from api.video_edit import duration_problem, is_edit_engine
+        if is_edit_engine(self._get_model()):
+            from core.video_utils import video_duration_s
+            bad = []
+            for clip_idx, _card in selected:
+                clip = self._clips_data[clip_idx]
+                fp = clip.get("file_path", "")
+                why = duration_problem(self._get_model(), video_duration_s(fp) if fp and os.path.isfile(fp) else 0)
+                if why:
+                    bad.append(f"  • {clip.get('name', f'Clip {clip_idx + 1}')}  ({why})")
+            if bad:
+                QMessageBox.warning(
+                    self, translate("Durée hors des limites du moteur"),
+                    translate("Ces clips ne conviennent pas au moteur choisi ; raccourcissez-les "
+                              "ou choisissez un autre moteur :") + "\n\n" + "\n".join(bad))
+                return
         # Lèvres sur un FICHIER audio : il faut l'avoir choisi avant de payer.
         _ls_only = self._get_model() == "lipsync-only"
         if (getattr(self, "_cb_lipsync", None) is not None

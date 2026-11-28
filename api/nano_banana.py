@@ -16,6 +16,7 @@ from core.config import load_config, get_image_endpoint, get_image_price
 # Un seul point d'appel image (24/09/2026) : fal comme avant, ou ComfyUI quand
 # le moteur choisi est un gabarit local « comfy:… » — même forme de réponse.
 from core.image_call import subscribe as _img_subscribe, needs_fal as _needs_fal
+from core import style_ref_engines as _sre
 
 
 def _fal_required(cfg: dict, model_key: str | None = None) -> bool:
@@ -431,12 +432,15 @@ def _ar_to_image_size(aspect_ratio: str) -> str:
 
 def _build_image_args(prompt: str, aspect_ratio: str = "1:1",
                       resolution: str = "1K", cfg: dict | None = None,
-                      num_images: int = 1) -> tuple[str, dict]:
+                      num_images: int = 1,
+                      ref_urls: list | None = None) -> tuple[str, dict]:
     """Construit (endpoint_id, args_dict) selon le modèle d'image sélectionné.
 
     Nano Banana 2 / Pro : couple aspect_ratio + resolution. Les autres modèles
     (GPT Image 2, FLUX.2 pro, Seedream 4.5, Recraft) attendent `image_size` (enum) →
-    on traduit l'aspect_ratio et on n'envoie QUE les paramètres reconnus par chacun."""
+    on traduit l'aspect_ratio et on n'envoie QUE les paramètres reconnus par chacun.
+
+    `ref_urls` : références de STYLE des moteurs qui les exigent (Recraft V4 Styles)."""
     if cfg is None:
         cfg = load_config()
     from core.config import IMAGE_SIZE_MODELS
@@ -450,7 +454,7 @@ def _build_image_args(prompt: str, aspect_ratio: str = "1:1",
     if model not in _NATIVE:
         from core import image_engines as _ie
         _ep, _args, _ = _ie.build_request(
-            model, prompt, _ie.ar_to_target(aspect_ratio), resolution, [])
+            model, prompt, _ie.ar_to_target(aspect_ratio), resolution, ref_urls or [])
         return _ep, _args
 
     endpoint = get_image_endpoint(cfg)
@@ -943,7 +947,8 @@ class GeneratePortraitWorker(QThread):
                  num_images: int = 1,
                  ref_usage: str = "inspiration",
                  style_ref_path: str = "",
-                 aspect_ratio: str = "", resolution: str = ""):
+                 aspect_ratio: str = "", resolution: str = "",
+                 style_ref_paths: list | None = None):
         super().__init__()
         self._ar_override     = (aspect_ratio or "").strip()
         self._resolution      = resolution
@@ -955,10 +960,16 @@ class GeneratePortraitWorker(QThread):
         self._num_images      = max(1, num_images)
         self._ref_usage       = ref_usage
         self._style_ref_path  = style_ref_path
+        self._style_refs      = _sre.existing(style_ref_paths)
 
     def run(self):
         cfg = load_config()
         key = cfg.get("api_key", "").strip()
+        _engine = self._model_key or cfg.get("image_model", "nb2")
+        _missing = _sre.missing_message(_engine, self._style_refs)
+        if _missing:
+            self.failed.emit(_missing)
+            return
         if not key and _fal_required(cfg, getattr(self, "_model_key", None)):
             self._mock()
         else:
@@ -1003,8 +1014,10 @@ class GeneratePortraitWorker(QThread):
             # Traduit le prompt utilisateur (peut être en français) → anglais pour l'API
             prompt_en = translate_to_english(self._prompt) if self._prompt else ""
 
-            # Vision analysis — style pictural
-            if self._ref_usage == "style" and self._style_ref_path and os.path.isfile(self._style_ref_path):
+            # Vision analysis — style pictural (inutile si le moteur reçoit les images)
+            _style_engine = _sre.is_style_ref(
+                self._model_key or load_config().get("image_model", "nb2"))
+            if not _style_engine and self._ref_usage == "style" and self._style_ref_path and os.path.isfile(self._style_ref_path):
                 _nb_cfg = load_config()
                 _nb_key = _nb_cfg.get("anthropic_key", "").strip()
                 if _nb_key:
@@ -1047,8 +1060,11 @@ class GeneratePortraitWorker(QThread):
             _ar = self._ar_override or _ar
 
             # Si style extrait d'une image de référence, pas de suffix photoréaliste
-            if self._ref_usage == "style" and self._style_ref_path and os.path.isfile(self._style_ref_path):
+            if _style_engine:
+                _sfx = _sre.PORTRAIT_LINES.get(_mode, _sre.PORTRAIT_LINES["classic"])
+            elif self._ref_usage == "style" and self._style_ref_path and os.path.isfile(self._style_ref_path):
                 _sfx = ""
+            _style_urls = _sre.encode(cfg.get("image_model", "nb2"), self._style_refs)
 
             # Encode la première image de référence comme face anchor (NB2/NB-Pro only)
             ref_url = None
@@ -1090,7 +1106,7 @@ class GeneratePortraitWorker(QThread):
                         10 + int(i / n * 70),
                         f"[{i+1}/{n}] {_msg_start}  ({price})"
                     )
-                    _ep, _args = _build_image_args(full_prompt, _ar, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1)
+                    _ep, _args = _build_image_args(full_prompt, _ar, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1, ref_urls=_style_urls)
                     if ref_url and _active_model in ("nb2", "nb_pro"):
                         _args["image_url"] = ref_url
                     _result = _img_subscribe(_ep, arguments=_args)
@@ -1108,7 +1124,7 @@ class GeneratePortraitWorker(QThread):
                 self.multi_finished.emit(paths)
             else:
                 self.progress.emit(10, f"{_msg_start}  ({price})")
-                _ep, _args = _build_image_args(full_prompt, _ar, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1)
+                _ep, _args = _build_image_args(full_prompt, _ar, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1, ref_urls=_style_urls)
                 if ref_url and _active_model in ("nb2", "nb_pro"):
                     _args["image_url"] = ref_url
                 result = _img_subscribe(_ep, arguments=_args)
@@ -1654,8 +1670,10 @@ class GenerateDecorSheetWorker(QThread):
 
     def __init__(self, prompt: str, decor_name: str, model_key: str | None = None,
                  num_images: int = 1,
-                 aspect_ratio: str = "", resolution: str = ""):
+                 aspect_ratio: str = "", resolution: str = "",
+                 style_ref_paths: list | None = None):
         super().__init__()
+        self._style_refs  = _sre.existing(style_ref_paths)
         self._ar_override = (aspect_ratio or "").strip()
         self._resolution  = resolution
         self._prompt     = prompt
@@ -1666,6 +1684,11 @@ class GenerateDecorSheetWorker(QThread):
     def run(self):
         cfg = load_config()
         key = cfg.get("api_key", "").strip()
+        _engine = self._model_key or cfg.get("image_model", "nb2")
+        _missing = _sre.missing_message(_engine, self._style_refs)
+        if _missing:
+            self.failed.emit(_missing)
+            return
         if not key and _fal_required(cfg, getattr(self, "_model_key", None)):
             self._mock()
         else:
@@ -1695,10 +1718,13 @@ class GenerateDecorSheetWorker(QThread):
             os.environ["FAL_KEY"] = key
 
             prompt_en   = translate_to_english(self._prompt) if self._prompt else ""
-            full_prompt = f"{prompt_en}\n\n{_DECOR_SHEET_SUFFIX}"
-
             cfg   = load_config()
-            price = get_image_price(cfg)
+            _engine = self._model_key or cfg.get("image_model", "nb2")
+            _sheet  = _sre.DECOR_SHEET if _sre.is_style_ref(_engine) else _DECOR_SHEET_SUFFIX
+            full_prompt = f"{prompt_en}\n\n{_sheet}"
+            _style_urls = _sre.encode(_engine, self._style_refs)
+            # Le prix annoncé est celui du moteur choisi, pas du moteur par défaut.
+            price = get_image_price({**cfg, "image_model": _engine})
             # Respecte l'éventuel modèle imposé au worker (_model_key) → args par-modèle
             # via le helper central (image_size pour GPT/Flux2/Seedream/Recraft).
             _decor_cfg = {**cfg, "image_model": (self._model_key or cfg.get("image_model", "nb2"))}
@@ -1717,7 +1743,7 @@ class GenerateDecorSheetWorker(QThread):
                                    f"Sheet {i+1}/{self._num_images}…  ({price})")
                 _decor_endpoint, _decor_args = _build_image_args(
                     full_prompt, self._ar_override or "1:1",
-                    _res_enum_for(self._resolution), _decor_cfg, 1)
+                    _res_enum_for(self._resolution), _decor_cfg, 1, ref_urls=_style_urls)
                 result = _img_subscribe(_decor_endpoint, arguments=_decor_args)
                 url  = _extract_image_url(result)
                 self.progress.emit(pct_start + 20, f"Téléchargement sheet {i+1}…")
@@ -1749,7 +1775,8 @@ class GenerateItemWorker(QThread):
                  ref_usage: str = "inspiration",
                  style_ref_path: str = "",
                  subject_hint: str = "",
-                 aspect_ratio: str = "", resolution: str = ""):
+                 aspect_ratio: str = "", resolution: str = "",
+                 style_ref_paths: list | None = None):
         super().__init__()
         self._ar_override     = (aspect_ratio or "").strip()
         self._resolution      = resolution
@@ -1761,6 +1788,16 @@ class GenerateItemWorker(QThread):
         self._ref_usage       = ref_usage       # "inspiration" | "style" | "fidelity"
         self._style_ref_path  = style_ref_path  # premier chemin ref pour analyse Vision
         self._subject_hint    = subject_hint    # hint pour fidelity ("vehicle", "decor", etc.)
+        self._style_refs      = _sre.existing(style_ref_paths)
+
+    def _style_engine(self, cfg: dict) -> str:
+        """Moteur à références de style qui servira, "" sinon (« Fidélité exacte »
+        avec une photo part toujours sur Nano Banana 2 Edit)."""
+        if (self._ref_usage == "fidelity" and self._style_ref_path
+                and os.path.isfile(self._style_ref_path)):
+            return ""
+        engine = self._model_key or cfg.get("image_model", "nb2")
+        return engine if _sre.is_style_ref(engine) else ""
 
     def _dest_dir(self) -> str:
         return _project_images_dir(self._subdir)
@@ -1768,6 +1805,10 @@ class GenerateItemWorker(QThread):
     def run(self):
         cfg = load_config()
         key = cfg.get("api_key", "").strip()
+        _missing = _sre.missing_message(self._style_engine(cfg), self._style_refs)
+        if _missing:
+            self.failed.emit(_missing)
+            return
         if not key and _fal_required(cfg, getattr(self, "_model_key", None)):
             self._mock()
         else:
@@ -1812,6 +1853,12 @@ class GenerateItemWorker(QThread):
 
             # ── Analyse Vision selon le mode d'usage des références ──────────────
             _ref_path = self._style_ref_path
+            _style_engine = self._style_engine(load_config())
+            _style_urls = _sre.encode(_style_engine, self._style_refs)
+            if _style_engine:
+                _ref_path = ""      # les images partent au moteur : pas d'analyse Vision
+                prompt_suffix = (_sre.DECOR_LINE if is_decor else
+                                 _sre.VEHICLE_LINE if is_vehicle else _sre.ITEM_LINE)
             _fidelity_image_url = ""   # data-URL envoyée AU MOTEUR en mode fidélité
             if _ref_path and os.path.isfile(_ref_path):
                 if self._ref_usage == "fidelity":
@@ -1885,7 +1932,7 @@ class GenerateItemWorker(QThread):
                             "output_format":    "png",
                             "safety_tolerance": "6",
                         })
-                _ep, _args = _build_image_args(_prompt_full, aspect_ratio, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1)
+                _ep, _args = _build_image_args(_prompt_full, aspect_ratio, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1, ref_urls=_style_urls)
                 return _img_subscribe(_ep, arguments=_args)
 
             if n > 1:
@@ -1950,7 +1997,8 @@ class GenerateRoomViewsWorker(QThread):
                  model_key: str | None = None, style_suffix: str = "",
                  reference_model_key: str | None = None,
                  category: str = "",
-                 aspect_ratio: str = "", resolution: str = ""):
+                 aspect_ratio: str = "", resolution: str = "",
+                 style_ref_paths: list | None = None):
         super().__init__()
         self._ar_override  = (aspect_ratio or "").strip()
         self._resolution   = resolution
@@ -1967,10 +2015,16 @@ class GenerateRoomViewsWorker(QThread):
         self._faces_ok     = 0
         self._faces_total  = 6
         self._last_error   = ""
+        self._style_refs   = _sre.existing(style_ref_paths)
 
     def run(self):
         cfg = load_config()
         key = cfg.get("api_key", "").strip()
+        _engine = self._model_key or cfg.get("image_model", "nb2")
+        _missing = _sre.missing_message(_engine, self._style_refs)
+        if _missing:
+            self.failed.emit(_missing)
+            return
         if not key and _fal_required(cfg, getattr(self, "_model_key", None)):
             self._mock()
         else:
@@ -2002,6 +2056,10 @@ class GenerateRoomViewsWorker(QThread):
                 cfg = dict(cfg)
                 cfg["image_model"] = self._model_key
             price = get_image_price(cfg)
+            _start = cfg.get("image_model", "nb2")
+            _style_urls = _sre.encode(_start, self._style_refs)
+            # Aussi pour les faces : « photorealistic » y effacerait le style de l'ensemble.
+            _decor_line = _sre.DECOR_LINE if _sre.is_style_ref(_start) else _DECOR_LINE
             base_en = translate_to_english(self._base) if self._base else ""
             exterior = is_exterior_category(self._category)
 
@@ -2061,7 +2119,7 @@ class GenerateRoomViewsWorker(QThread):
                         return f"data:{mime};base64,{base64.b64encode(f.read()).decode()}"
 
             def _gen_text(prompt: str, aspect: str) -> bytes:
-                _ep, _args = _build_image_args(prompt, aspect, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1)
+                _ep, _args = _build_image_args(prompt, aspect, _res_enum_for(getattr(self, "_resolution", "")), cfg, 1, ref_urls=_style_urls)
                 _res = _img_subscribe(_ep, arguments=_args)
                 return requests.get(_extract_image_url(_res), timeout=120).content
 
@@ -2102,7 +2160,7 @@ class GenerateRoomViewsWorker(QThread):
             full_ov = ov_prompt
             if self._style_suffix:
                 full_ov = f"{full_ov}, {self._style_suffix}"
-            full_ov = f"{full_ov}\n\n{_DECOR_LINE}"
+            full_ov = f"{full_ov}\n\n{_decor_line}"
             ov_path = ""
             try:
                 ov_path = _save(_gen_text_robust(full_ov, "16:9"), ov_code)
@@ -2207,7 +2265,7 @@ class GenerateRoomViewsWorker(QThread):
                 #    désactivée seulement après 2 échecs consécutifs (API durablement KO).
                 if not edit_off:
                     try:
-                        data = _gen_edit(f"{base_full}\n\n{consistency}\n\n{_DECOR_LINE}",
+                        data = _gen_edit(f"{base_full}\n\n{consistency}\n\n{_decor_line}",
                                          ref_urls, "16:9")
                         edit_fails = 0
                     except Exception as e:
@@ -2222,7 +2280,7 @@ class GenerateRoomViewsWorker(QThread):
                 if data is None:
                     for _attempt in range(4):
                         try:
-                            data = _gen_text(f"{base_full}\n\n{_DECOR_LINE}", "16:9")
+                            data = _gen_text(f"{base_full}\n\n{_decor_line}", "16:9")
                             break
                         except Exception as e:
                             last_err = str(e)

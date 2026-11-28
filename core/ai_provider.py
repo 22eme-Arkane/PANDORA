@@ -1392,6 +1392,28 @@ def chat_stream(system: str, messages: list, on_chunk=None, tier: str = "creativ
                             messages, on_chunk, model, max_tokens)
 
 
+def chat_engine(engine_key: str, system: str, messages: list,
+                max_tokens: int = 2048, task: str | None = None) -> str:
+    """Comme chat(), mais avec un moteur du registre CHOISI à l'appel (« opus »,
+    « claude », « haiku »…) — pour les outils qui proposent leur propre sélecteur
+    de modèle (Raccord IA, 19/11/2026). Clé vide ou inconnue → routage habituel
+    de la tâche. Le coût reste journalisé sous la tâche."""
+    item = None
+    if engine_key:
+        try:
+            from core.ai_registry import engine as _reg_engine
+            item = _reg_engine(engine_key, _cfg())
+        except Exception:
+            item = None
+    if not item:
+        return chat(system, messages, "creative", max_tokens, task)
+    provider = item["provider"]
+    model = _model("creative", provider, item.get("model", ""))
+    _set_task_ctx(task, model, provider)
+    return _dispatch_complete(provider, _adapt(system, task, provider, model),
+                              messages, model, max_tokens)
+
+
 def complete(system: str, user: str, tier: str = "utility",
              max_tokens: int = 2048, task: str | None = None) -> str:
     """Appel one-shot : un message utilisateur → texte complet."""

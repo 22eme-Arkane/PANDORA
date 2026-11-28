@@ -76,13 +76,34 @@ each version's news shown right inside the application.
 
 ## Download
 
-**[⬇ Download PANDORA v2.7.1 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.1/PANDORA_Setup_2.7.1.exe)**
+**[⬇ Download PANDORA v2.7.3 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.3/PANDORA_Setup_2.7.3.exe)**
 
-**[⬇ Download PANDORA v2.7.1 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.1/PANDORA_2.7.1.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
+**[⬇ Download PANDORA v2.7.3 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.3/PANDORA_2.7.3.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
 
 All versions: [Releases](../../releases)
 
 🌐 **Official 22eme ARKANE website: [22eme-arkane.com](https://22eme-arkane.com)**
+
+---
+
+## What's new in v2.7.3
+
+**AI continuity for moods, tidier "Edit" windows, a readable pitch deck — and Live stays Live.**
+
+- **PANDORA | Live: a new project stays a Live project** (it used to reopen in Cinéma).
+- **AI continuity, the assistant director for moods.** Before each shot, the AI reviews the
+  previous shot's mood and adds to the prompt what must stay consistent: light, weather, set,
+  costumes, which side the characters are on. Applied or suggested, previous mood sent as an
+  image or not, analysis by Opus, Sonnet or Haiku.
+- **The "Edit" windows are laid out the same way everywhere** (cast, locations, props, HMC,
+  vehicles): model, image style and format always visible at the top, then the prompt.
+- **A readable pitch deck**: no more cut-off text, the whole cast shown, and a "mood" version
+  with two large shots per page.
+- **Sheets as PDF** for the production file, from the Action button of each element page.
+- **4K and every format accepted** in "Edit clips", converted for each engine.
+- **Recraft V4 Styles**: an engine that copies the style of reference images.
+- **The storyboard opens without a flash** (54 shots: from 10 s to under half a second), and
+  a single shot's Mood window can leave out the set image.
 
 ---
 
@@ -934,7 +955,7 @@ per-engine mood prompts, same fixes.
 
 ### Windows
 
-1. Download `PANDORA_Setup_2.7.1.exe` from the link above and run it
+1. Download `PANDORA_Setup_2.7.3.exe` from the link above and run it
 2. If Windows shows *"Windows protected your PC"* (SmartScreen), click
    **More info** then **Run anyway** — the app is not code-signed yet
 3. Follow the installer and accept the Terms of Use
@@ -942,7 +963,7 @@ per-engine mood prompts, same fixes.
 
 ### macOS
 
-1. Download `PANDORA_2.7.1.dmg` from the link above
+1. Download `PANDORA_2.7.3.dmg` from the link above
 2. Open the DMG and drag **PANDORA** into **Applications**
 3. **First launch** — macOS will claim that *"PANDORA is damaged and can't be
    opened"*. **The app is not damaged** — macOS blocks apps that are not

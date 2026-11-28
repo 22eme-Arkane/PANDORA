@@ -50,6 +50,7 @@ _SOURCE = [("Définition du clip source", "source")]
 #: de résolution (libellé, valeur API) ; `price` : $/s par valeur de résolution.
 EDIT_ENGINES: dict[str, dict] = {
     "kling-o3-edit-pro": {
+        "input": {"max_h": 2160, "max_mb": 200, "min_s": 3, "max_s": 15},
         "label": "Kling O3 Edit Pro  (~$0.168/s · @Video1 @Image1)",
         "endpoint": "fal-ai/kling-video/o3/pro/video-to-video/edit",
         "price": {"source": 0.168}, "res": _SOURCE, "refs": 4, "tags": True,
@@ -57,6 +58,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "3–15 s · 720–3840 px · ≤200 Mo",
     },
     "kling-o3-edit-std": {
+        "input": {"max_h": 2160, "max_mb": 200, "min_s": 3, "max_s": 15},
         "label": "Kling O3 Edit Standard  (~$0.126/s · @Video1 @Image1)",
         "endpoint": "fal-ai/kling-video/o3/standard/video-to-video/edit",
         "price": {"source": 0.126}, "res": _SOURCE, "refs": 4, "tags": True,
@@ -64,6 +66,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "3–15 s · 720–3840 px · ≤200 Mo",
     },
     "kling-o3-edit-4k": {
+        "input": {"max_h": 2160, "max_mb": 200, "min_s": 3, "max_s": 15},
         "label": "Kling O3 Edit 4K  (~$0.42/s · @Video1 @Image1)",
         "endpoint": "fal-ai/kling-video/o3/4k/video-to-video/edit",
         "price": {"source": 0.42}, "res": _SOURCE, "refs": 4, "tags": True,
@@ -71,6 +74,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "3–15 s · 720–3840 px · ≤200 Mo",
     },
     "kling-o1-edit": {
+        "input": {"max_h": 1080, "max_mb": 200, "min_s": 3, "max_s": 10},
         "label": "Kling O1 Edit  (~$0.168/s · @Video1 @Image1)",
         "endpoint": "fal-ai/kling-video/o1/video-to-video/edit",
         "price": {"source": 0.168}, "res": _SOURCE, "refs": 4, "tags": True,
@@ -78,6 +82,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "3–10 s · 720–2160 px · ≤200 Mo",
     },
     "wan-2.7-edit": {
+        "input": {"max_h": 1080, "max_mb": 100, "min_s": 2, "max_s": 10},
         "label": "Wan 2.7 Edit  (~$0.10/s 720p · $0.15/s 1080p)",
         "endpoint": "fal-ai/wan/v2.7/edit-video",
         "price": {"720p": 0.10, "1080p": 0.15},
@@ -87,6 +92,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "2–10 s · ≤100 Mo",
     },
     "happy-horse-edit": {
+        "input": {"max_h": 1080, "max_mb": 100, "min_s": 3, "max_s": 60},
         "label": "HappyHorse Video Edit  (~$0.14/s 720p · $0.28/s 1080p)",
         "endpoint": "alibaba/happy-horse/video-edit",
         "price": {"720p": 0.14, "1080p": 0.28},
@@ -96,6 +102,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "3–60 s en entrée · sortie ≤15 s · ≤100 Mo",
     },
     "bernini-r-edit": {
+        "input": {"max_h": 1080, "max_mb": 100, "min_s": 0, "max_s": 0},
         "label": "Bernini-R Edit  (~$0.08/s · même modèle que ComfyUI local)",
         "endpoint": "fal-ai/bernini-r/edit-video",
         "endpoint_refs": "fal-ai/bernini-r/reference-edit-video",
@@ -104,6 +111,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "848 px max par défaut",
     },
     "flux-3-edit": {
+        "input": {"max_h": 1080, "max_mb": 50, "min_s": 0, "max_s": 15},
         "label": "FLUX.3 Edit Video [FAST]  (~$0.03/s · 720p)",
         "endpoint": "blackforestlabs/flux-3/edit-video",
         "price": {"source": 0.03}, "res": _SOURCE, "refs": 0, "tags": False,
@@ -111,6 +119,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "clip < 15 s · < 50 Mo · sortie 720p",
     },
     "gemini-omni-1.1-edit": {
+        "input": {"max_h": 2160, "max_mb": 200, "min_s": 0, "max_s": 0},
         "label": "Gemini Omni Flash 1.1 Edit  (~$0.10/s 720p · $0.30/s 4K)",
         "endpoint": "google/gemini-omni-flash/v1.1/edit",
         "price": {"360p": 0.03, "720p": 0.10, "1080p": 0.15, "4k": 0.30},
@@ -118,6 +127,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "refs": 0, "tags": False, "fields": {"resolution": True}, "limits": "",
     },
     "lucy-edit-pro": {
+        "input": {"max_h": 1080, "max_mb": 200, "min_s": 0, "max_s": 0},
         "label": "Lucy Edit Pro (Decart)  (~$0.15/s 720p · $0.10/s 480p)",
         "endpoint": "decart/lucy-edit/pro",
         "price": {"720p": 0.15, "480p": 0.10},
@@ -125,6 +135,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "fields": {"resolution": True, "extra": {"enhance_prompt": True}}, "limits": "",
     },
     "h3-max-recast": {
+        "input": {"max_h": 1080, "max_mb": 200, "min_s": 5, "max_s": 30},
         "label": "H3 Max Recast · remplacer les acteurs par leurs photos  (~$0.17/s 1080p · $0.085/s 768p)",
         "endpoint": "minimax/h3-max/recast",
         "price": {"1080P": 0.17, "768P": 0.085},
@@ -134,6 +145,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "5–30 s (plans ≤ 15 s) · 1 à 4 photos, de gauche à droite",
     },
     "lucy-restyle": {
+        "input": {"max_h": 1080, "max_mb": 200, "min_s": 0, "max_s": 0},
         "label": "Lucy Restyle (Decart)  (~$0.01/s · 720p)",
         "endpoint": "decart/lucy-restyle",
         "price": {"720p": 0.01},
@@ -142,6 +154,7 @@ EDIT_ENGINES: dict[str, dict] = {
         "limits": "jusqu'à 30 min",
     },
     "aleph-2": {
+        "input": {"max_h": 1080, "max_mb": 32, "min_s": 2, "max_s": 30},
         "label": "Runway Aleph 2 · via Runware  (~$0.28/s · images-clés)",
         "provider": "runware", "model": "runway:aleph@2.0",
         "endpoint": "runware · runway:aleph@2.0",          # informatif : pas d'appel fal
@@ -161,6 +174,62 @@ def strip_tags(text: str) -> str:
     """@Video1 → « the video »… pour les moteurs qui n'ont pas la grammaire Seedance."""
     t = _TAG.sub(lambda m: _TAG_WORDS.get(m.group(1).lower(), "the video"), text or "")
     return re.sub(r"\s{2,}", " ", t).strip()
+
+
+def input_limits(key: str) -> dict:
+    """Ce que le moteur accepte en entrée : petit côté max (px), poids (Mo), durée (s ; 0 = libre).
+    La définition et le format sont CONVERTIS par PANDORA ; la durée, elle, ne l'est jamais (on ne
+    coupe pas un plan sans le dire) : un clip hors bornes est signalé avant tout envoi."""
+    lim = dict((EDIT_ENGINES.get(key) or {}).get("input") or {})
+    lim.setdefault("max_h", 1080)
+    lim.setdefault("max_mb", 200)
+    lim.setdefault("min_s", 0)
+    lim.setdefault("max_s", 0)
+    return lim
+
+
+def duration_problem(key: str, seconds: float) -> str:
+    """'' si la durée convient au moteur, sinon la raison (affichée avant de payer)."""
+    lim = input_limits(key)
+    if not seconds:
+        return ""
+    if lim["min_s"] and seconds < lim["min_s"] - 0.05:
+        return f"{seconds:.1f} s — ce moteur demande au moins {lim['min_s']:g} s"
+    if lim["max_s"] and seconds > lim["max_s"] + 0.05:
+        return f"{seconds:.1f} s — ce moteur accepte {lim['max_s']:g} s au plus"
+    return ""
+
+
+def conform_for_engine(key: str, path: str, emit=None) -> str:
+    """Clip prêt pour le moteur : H.264 progressif, réduit à sa définition maximale (jamais
+    agrandi : une source 4K part en 4K chez Kling O3 4K), puis ramené sous son poids maximal si
+    besoin. Rend le chemin à envoyer (l'original quand il convient déjà)."""
+    from core.video_utils import ensure_engine_video, get_ffmpeg_exe, video_duration_s
+    lim = input_limits(key)
+    out = ensure_engine_video(path, emit=emit, max_height=int(lim["max_h"])) or path
+    max_bytes = int(lim["max_mb"] * 1024 * 1024)
+    if not os.path.isfile(out) or os.path.getsize(out) <= max_bytes:
+        return out
+    dur = video_duration_s(out) or 0
+    if dur <= 0:
+        return out
+    # débit visé : 92 % du plafond, son compris (128 kb/s)
+    kbps = max(500, int(max_bytes * 8 * 0.92 / dur / 1000) - 128)
+    small = os.path.splitext(out)[0] + f"_{int(lim['max_mb'])}mo.mp4"
+    if os.path.isfile(small) and 0 < os.path.getsize(small) <= max_bytes:
+        return small
+    if emit:
+        emit(f"Clip trop lourd pour ce moteur ({os.path.getsize(out) // (1024 * 1024)} Mo) : "
+             f"réduction sous {lim['max_mb']} Mo…")
+    import subprocess
+    cmd = [get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", out, "-c:v", "libx264", "-preset", "slow",
+           "-b:v", f"{kbps}k", "-maxrate", f"{kbps}k", "-bufsize", f"{kbps * 2}k", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", small]
+    r = subprocess.run(cmd, capture_output=True, timeout=1800,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode == 0 and os.path.isfile(small) and os.path.getsize(small) <= max_bytes:
+        return small
+    raise RuntimeError(f"le clip dépasse {lim['max_mb']} Mo même réduit — raccourcissez-le.")
 
 
 def is_edit_engine(key: str) -> bool:
@@ -260,6 +329,7 @@ class VideoEditWorker(_CancellableWorker):
             os.environ["FAL_KEY"] = key
             self.progress.emit(6, f"{self._label} — traduction du prompt…")
             prompt_en = engine_prompt(self.params)
+            video_path = conform_for_engine(self._key, video_path, lambda m: self.progress.emit(8, m))
             self.progress.emit(10, f"{self._label} — envoi du clip…")
             video_url = _fal_upload(fal_client, video_path)
             refs = []
@@ -310,8 +380,9 @@ class VideoEditWorker(_CancellableWorker):
         up = Uploader("runware", rw_key, fal_relay=relay)
         self.progress.emit(6, f"{self._label} — traduction du prompt…")
         prompt_en = strip_tags(engine_prompt(self.params))
+        clip = conform_for_engine(self._key, self.params["video_path"], lambda m: self.progress.emit(8, m))
         self.progress.emit(10, f"{self._label} — envoi du clip…")
-        video_url = up.send(self.params["video_path"])
+        video_url = up.send(clip)
         frames = [up.send(p) for p in (self.params.get("ref_images") or []) if p and os.path.isfile(p)][:5]
         task = runware.edit_task(self._spec["model"], prompt_en, video_url, frames)
         result = runware.run_task(task, rw_key, self.progress.emit, lambda: self._cancelled)

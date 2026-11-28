@@ -68,6 +68,7 @@ _L = {
         "seq":       "Séquence",
         "no_title":  "Sans titre",
         "made":      "Généré avec PANDORA",
+        "mood":      "Storyboard — ambiance",
     },
     "en": {
         "deck":      "Pitch deck",
@@ -79,6 +80,7 @@ _L = {
         "seq":       "Sequence",
         "no_title":  "Untitled",
         "made":      "Made with PANDORA",
+        "mood":      "Storyboard — mood",
     },
 }
 
@@ -328,78 +330,224 @@ def _scaled_pixmap(path: str, w: int, h: int):
                      Qt.TransformationMode.SmoothTransformation)
 
 
+def _qf(family: str, pt: float, bold: bool = False):
+    """Police en PIXELS du repère logique 1600×900 (taille visuelle d'avant conservée).
+
+    Les tailles en POINTS étaient converties avec la résolution du QPdfWriter (150 dpi),
+    pas avec le repère setWindow, alors que QFontMetrics mesurait à 96 dpi : le texte
+    dessiné était plus grand que le texte mesuré, d'où les titres coupés en bas
+    (« Casting », « Décors », « Séquence 8 ») et les descriptions arrêtées en plein
+    mot (constat Matthieu, 19/11/2026). En pixels, mesure et dessin coïncident."""
+    from PyQt6.QtGui import QFont
+    f = QFont(family)
+    f.setPixelSize(max(6, round(pt * 1.76)))
+    f.setBold(bold)
+    return f
+
+
+def _draw_fit_image(painter, path, x, y, w, h, bg="#0a0b16", cover=False):
+    """Image ENTIÈRE (contain) centrée dans le cadre — ou couvrante si `cover`."""
+    from PyQt6.QtGui import QColor, QPixmap
+    from PyQt6.QtCore import Qt, QRectF
+    painter.fillRect(QRectF(x, y, w, h), QColor(bg))
+    pm = QPixmap(path) if path and os.path.isfile(path) else None
+    if pm is None or pm.isNull():
+        painter.setPen(QColor(_C_DIM))
+        painter.setFont(_qf("Segoe UI", 12))
+        painter.drawText(QRectF(x, y, w, h), Qt.AlignmentFlag.AlignCenter, "—")
+        return
+    mode = (Qt.AspectRatioMode.KeepAspectRatioByExpanding if cover
+            else Qt.AspectRatioMode.KeepAspectRatio)
+    pm = pm.scaled(int(w), int(h), mode, Qt.TransformationMode.SmoothTransformation)
+    painter.save()
+    painter.setClipRect(QRectF(x, y, w, h))
+    painter.drawPixmap(int(x + (w - pm.width()) / 2), int(y + (h - pm.height()) / 2), pm)
+    painter.restore()
+
+
+def _fit_text(painter, rect, text, pt_max, pt_min=7.0, bold=False, color=None):
+    """Texte en retour à la ligne qui TIENT dans `rect` : la taille baisse jusqu'à ce que
+    tout entre ; au plancher seulement, on coupe au dernier mot qui tient, avec « … »."""
+    from PyQt6.QtGui import QColor
+    from PyQt6.QtCore import Qt, QRectF
+    flags = int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    text = text or ""
+    r = QRectF(rect)
+    pt = pt_max
+    while True:
+        painter.setFont(_qf("Segoe UI", pt, bold))
+        br = painter.fontMetrics().boundingRect(r.toRect(), flags, text)
+        if br.height() <= r.height() or pt <= pt_min:
+            break
+        pt -= 0.5
+    if br.height() > r.height():
+        words = text.split()
+        while words:
+            words.pop()
+            t = " ".join(words) + " …"
+            if painter.fontMetrics().boundingRect(r.toRect(), flags, t).height() <= r.height():
+                text = t
+                break
+    if color:
+        painter.setPen(QColor(color))
+    painter.drawText(r, flags, text)
+
+
 def _draw_card(painter, x, y, w, h, img_path, title, subtitle, img_ratio=0.62):
-    """Dessine une carte (image en haut + libellés) dans un rect logique."""
-    from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPen
-    from PyQt6.QtCore import Qt, QRect, QRectF
+    """Carte : l'image ENTIÈRE en haut (une planche de personnage a plusieurs vues :
+    recadrée, on n'en voyait que les jambes), puis le titre sur deux lignes au besoin
+    et le sous-titre."""
+    from PyQt6.QtGui import QColor
+    from PyQt6.QtCore import Qt, QRectF
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(_C_CARD))
     painter.drawRoundedRect(QRectF(x, y, w, h), 12, 12)
     img_h = int(h * img_ratio)
-    pm = _scaled_pixmap(img_path, w - 2, img_h - 2)
-    if pm is not None:
-        painter.save()
-        clip = QRectF(x + 1, y + 1, w - 2, img_h - 2)
-        path_clip = None
-        painter.setClipRect(clip)
-        sx = x + 1 + (w - 2 - pm.width()) / 2
-        sy = y + 1 + (img_h - 2 - pm.height()) / 2
-        painter.drawPixmap(int(sx), int(sy), pm)
-        painter.restore()
-    else:
-        painter.setBrush(QColor("#0a0b16"))
-        painter.drawRect(QRect(x + 1, y + 1, w - 2, img_h - 2))
-        painter.setPen(QColor(_C_DIM))
-        painter.setFont(QFont("Segoe UI", 20))
-        painter.drawText(QRect(x, y, w, img_h), Qt.AlignmentFlag.AlignCenter, "—")
-    # Textes
-    tx, tw = x + 14, w - 28
-    ty = y + img_h + 10
-    painter.setPen(QColor(_C_TEXT))
-    f = QFont("Segoe UI", 13); f.setBold(True); painter.setFont(f)
-    fm = QFontMetrics(f)
-    painter.drawText(QRect(tx, ty, tw, 22),
-                     Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                     fm.elidedText(title or "", Qt.TextElideMode.ElideRight, tw))
+    _draw_fit_image(painter, img_path, x + 1, y + 1, w - 2, img_h - 2)
+    tx, tw = x + 12, w - 24
+    ty = y + img_h + 6
+    text_h = h - img_h - 10
+    # Le sous-titre garde toujours une ligne (~26 px) ; le titre prend le reste (2 lignes max).
+    title_h = max(26, min(52, text_h - 28)) if subtitle else text_h
+    _fit_text(painter, QRectF(tx, ty, tw, title_h), title or "", 12.5, 8.5, bold=True,
+              color=_C_TEXT)
     if subtitle:
-        painter.setPen(QColor(_C_DIM))
-        f2 = QFont("Segoe UI", 10); painter.setFont(f2)
-        fm2 = QFontMetrics(f2)
-        painter.drawText(QRect(tx, ty + 24, tw, 40), Qt.TextFlag.TextWordWrap,
-                         fm2.elidedText(subtitle, Qt.TextElideMode.ElideRight, tw * 2))
+        _fit_text(painter, QRectF(tx, ty + title_h + 2, tw, text_h - title_h - 4),
+                  subtitle, 10, 7, color=_C_DIM)
 
 
-def _page_section(title, count_label, items):
-    """Retourne un callable draw(painter) pour une page grille (4 col)."""
-    from PyQt6.QtGui import QColor, QFont
+def _page_section(title, count_label, items, cols=4, rows=2, img_ratio=0.62):
+    """Page grille : `cols` × `rows` cartes, titre de page, compteur à droite."""
     from PyQt6.QtCore import Qt, QRect
 
     def draw(painter):
+        from PyQt6.QtGui import QColor
         painter.setPen(QColor(_C_TEXT))
-        f = QFont("Segoe UI", 26); f.setBold(True); painter.setFont(f)
-        painter.drawText(QRect(56, 40, _PAGE_W - 300, 46),
-                         Qt.AlignmentFlag.AlignLeft, title)
+        painter.setFont(_qf("Segoe UI", 24, True))
+        painter.drawText(QRect(56, 26, _PAGE_W - 360, 64),
+                         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
         if count_label:
             painter.setPen(QColor(_C_ACCENT))
-            painter.setFont(QFont("Consolas", 13))
-            painter.drawText(QRect(_PAGE_W - 260, 40, 204, 46),
+            painter.setFont(_qf("Consolas", 12))
+            painter.drawText(QRect(_PAGE_W - 300, 26, 244, 64),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              count_label)
-        cols = 4
-        gap, mx, top = 24, 56, 110
+        gap, mx, top, bottom = 22, 56, 104, 30
         cw = (_PAGE_W - 2 * mx - (cols - 1) * gap) // cols
-        ch = int(cw * 1.05)
+        ch = (_PAGE_H - top - bottom - (rows - 1) * gap) // rows
         for i, it in enumerate(items):
             r, c = divmod(i, cols)
-            x = mx + c * (cw + gap)
-            y = top + r * (ch + gap)
-            _draw_card(painter, x, y, cw, ch,
-                       it.get("img", ""), it.get("title", ""), it.get("sub", ""))
+            _draw_card(painter, mx + c * (cw + gap), top + r * (ch + gap), cw, ch,
+                       it.get("img", ""), it.get("title", ""), it.get("sub", ""), img_ratio)
     return draw
 
 
-def _deck_pages(project, shots, characters, decors, lang, date_str):
-    """Liste de callables draw(painter) — une par page (couverture + grilles)."""
+def _mood_image(s: dict) -> str:
+    """Le mood RETENU du plan : `image_path`, sinon l'aperçu actif de son dossier « apercus »
+    (c'est là que la fenêtre Mood range ses images — `image_path` reste souvent vide)."""
+    p = str(s.get("image_path") or "")
+    if p and os.path.isfile(p):
+        return p
+    try:
+        import core.storyboard as _sb
+        ap = _sb.load_apercus(str(s.get("id") or ""))
+        paths = [x for x in ap.get("paths") or [] if x]
+        if paths:
+            i = int(ap.get("active_idx") or 0)
+            cand = paths[i] if 0 <= i < len(paths) else paths[0]
+            if os.path.isfile(cand):
+                return cand
+            local = os.path.join(_sb.get_apercu_dir(str(s.get("id") or "")), os.path.basename(cand))
+            if os.path.isfile(local):
+                return local
+    except Exception:
+        pass
+    return ""
+
+
+def _shot_text(s: dict, limit: int = 230) -> str:
+    """Ce que montre le plan, en mots (version « ambiance ») : le commentaire du plan, sinon
+    l'extrait du scénario, sinon l'action du prompt — jamais la fiche technique."""
+    txt = str(s.get("comments") or s.get("source_excerpt") or "").strip()
+    if not txt:
+        try:
+            from core.prompt_sections import parse
+            txt = parse(s.get("seedance_prompt", "") or "").get("action", "").strip()
+        except Exception:
+            txt = ""
+    txt = " ".join(txt.split())
+    return txt if len(txt) <= limit else txt[:limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _page_mood(title, shots, label=""):
+    """Page « ambiance » : DEUX plans au plus, en grand (demande Matthieu 19/11/2026 :
+    « que les images soient plus grandes, quitte à avoir plus de pages »), la description
+    entière dessous — la taille du texte s'adapte au lieu de le couper."""
+    from PyQt6.QtGui import QColor
+    from PyQt6.QtCore import Qt, QRect, QRectF
+
+    def draw(painter):
+        painter.setPen(QColor(_C_TEXT))
+        painter.setFont(_qf("Segoe UI", 22, True))
+        painter.drawText(QRect(56, 22, _PAGE_W - 360, 60),
+                         Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title)
+        if label:
+            painter.setPen(QColor(_C_ACCENT))
+            painter.setFont(_qf("Consolas", 12))
+            painter.drawText(QRect(_PAGE_W - 300, 22, 244, 60),
+                             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+        n = max(1, len(shots))
+        gap, mx, top, bottom = 30, 56, 96, 30
+        text_h = 190
+        if n == 1:
+            img_h = _PAGE_H - top - bottom - text_h - 12
+            cw = min(_PAGE_W - 2 * mx, img_h * 16 / 9)
+        else:
+            cw = (_PAGE_W - 2 * mx - gap) / 2
+            img_h = cw * 9 / 16
+            text_h = _PAGE_H - top - bottom - img_h - 12
+        x0 = (_PAGE_W - (n * cw + (n - 1) * gap)) / 2
+        for i, s in enumerate(shots):
+            x = x0 + i * (cw + gap)
+            y = top
+            path = _mood_image(s)
+            if path:
+                _draw_fit_image(painter, path, x, y, cw, img_h, cover=True)
+            else:
+                painter.fillRect(QRectF(x, y, cw, img_h), QColor("#0a0b16"))
+                painter.setPen(QColor(_C_DIM))
+                painter.setFont(_qf("Segoe UI", 14))
+                painter.drawText(QRectF(x, y, cw, img_h), Qt.AlignmentFlag.AlignCenter,
+                                 "mood à générer")
+            num = s.get("number", "")
+            painter.fillRect(QRectF(x + 10, y + 10, 64, 28), QColor(0, 0, 0, 160))
+            painter.setPen(QColor(_C_TEXT))
+            painter.setFont(_qf("Consolas", 10))
+            painter.drawText(QRectF(x + 10, y + 10, 64, 28), Qt.AlignmentFlag.AlignCenter,
+                             f"P{num}" if num not in ("", None) else f"{i + 1}")
+            ty = y + img_h + 12
+            _fit_text(painter, QRectF(x, ty, cw, 32), s.get("scene_title", "") or "", 12, 9,
+                      bold=True, color=_C_TEXT)
+            _fit_text(painter, QRectF(x, ty + 36, cw, text_h - 36), _shot_text(s, 1200),
+                      11, 7.5, color=_C_SUB)
+    return draw
+
+
+def _sequences(shots):
+    """[(titre, [plans])] dans l'ordre du storyboard."""
+    out = []
+    for s in shots or []:
+        key = (s.get("seq_num"), s.get("seq_name") or "")
+        if not out or out[-1][0] != key:
+            out.append((key, []))
+        out[-1][1].append(s)
+    return out
+
+
+def _deck_pages(project, shots, characters, decors, lang, date_str, style="classic"):
+    """Liste de callables draw(painter) — une par page (couverture + grilles).
+    `style="mood"` : couverture, casting, puis UNE page par séquence (8 plans au plus par page),
+    images en grand et quelques mots par plan, sans fiche technique."""
     from PyQt6.QtGui import QColor, QFont
     from PyQt6.QtCore import Qt, QRect
     t = _L.get(lang, _L["fr"])
@@ -410,19 +558,19 @@ def _deck_pages(project, shots, characters, decors, lang, date_str):
     # Couverture
     def _cover(painter):
         painter.setPen(QColor(_C_ACCENT))
-        f = QFont("Segoe UI", 13); f.setBold(True); painter.setFont(f)
+        f = _qf("Segoe UI", 13); f.setBold(True); painter.setFont(f)
         painter.drawText(QRect(0, 210, _PAGE_W, 30),
                          Qt.AlignmentFlag.AlignHCenter, "P A N D O R A")
         painter.setPen(QColor(_C_TEXT))
-        f2 = QFont("Segoe UI", 48); f2.setBold(True); painter.setFont(f2)
+        f2 = _qf("Segoe UI", 48); f2.setBold(True); painter.setFont(f2)
         painter.drawText(QRect(100, 300, _PAGE_W - 200, 120),
                          Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap, title)
         painter.setPen(QColor(_C_SUB))
-        painter.setFont(QFont("Segoe UI", 16))
+        painter.setFont(_qf("Segoe UI", 16))
         painter.drawText(QRect(0, 470, _PAGE_W, 34),
-                         Qt.AlignmentFlag.AlignHCenter, t["deck"])
+                         Qt.AlignmentFlag.AlignHCenter, t["mood"] if style == "mood" else t["deck"])
         painter.setPen(QColor(_C_DIM))
-        painter.setFont(QFont("Consolas", 12))
+        painter.setFont(_qf("Consolas", 12))
         meta = f"{len(shots or [])} {t['shots']}   ·   {t['total']} {_fmt_duration(total)}"
         if date_str:
             meta += f"   ·   {date_str}"
@@ -436,9 +584,20 @@ def _deck_pages(project, shots, characters, decors, lang, date_str):
     if characters:
         items = [{"img": c.get("image_path", ""), "title": c.get("name", ""),
                   "sub": c.get("role", "")} for c in characters]
-        for k, part in enumerate(_chunk(items, 8)):
+        # Casting : 5 colonnes, cartes hautes, planche ENTIÈRE (19/11/2026).
+        for k, part in enumerate(_chunk(items, 10)):
             lbl = f"{len(characters)}" if k == 0 else ""
-            pages.append(_page_section(t["casting"], lbl, part))
+            pages.append(_page_section(t["casting"], lbl, part, cols=5, rows=2,
+                                       img_ratio=0.78))
+    if style == "mood":
+        for (num, name), seq in _sequences(shots):
+            head = f"{t['seq']} {num}" if num not in (None, "") else t["seq"]
+            head += f" — {name}" if name else ""
+            parts = _chunk(seq, 2)
+            for k, part in enumerate(parts):
+                lbl = f"{k + 1} / {len(parts)}" if len(parts) > 1 else f"{len(seq)} {t['shots']}"
+                pages.append(_page_mood(head, part, lbl))
+        return pages
     if decors:
         items = [{"img": d.get("image_path", ""), "title": d.get("name", ""), "sub": ""}
                  for d in decors]
@@ -452,7 +611,7 @@ def _deck_pages(project, shots, characters, decors, lang, date_str):
             sub = f"P{s.get('number','?')} · {float(s.get('duration',0) or 0):.0f}s"
             if s.get("decor_name"):
                 sub += f" · {s.get('decor_name')}"
-            items.append({"img": s.get("image_path", ""),
+            items.append({"img": _mood_image(s),
                           "title": s.get("scene_title", "") or f"P{s.get('number','?')}",
                           "sub": (sub + (f"\n{chars}" if chars else ""))})
         for k, part in enumerate(_chunk(items, 8)):
@@ -464,13 +623,13 @@ def _deck_pages(project, shots, characters, decors, lang, date_str):
 def export_pitch_deck_pdf(out_path: str, project: dict | None = None,
                           shots: list | None = None, characters: list | None = None,
                           decors: list | None = None, lang: str | None = None,
-                          date_str: str = "") -> str:
+                          date_str: str = "", style: str = "classic") -> str:
     """Exporte le deck en PDF (16:9) via QPdfWriter + QPainter. Retourne out_path."""
     from PyQt6.QtGui import QPdfWriter, QPainter, QColor, QPageSize, QPageLayout
     from PyQt6.QtCore import QSizeF, QMarginsF, QRect
     project, shots, characters, decors, lang = _gather_deck_data(
         project, shots, characters, decors, lang)
-    pages = _deck_pages(project, shots, characters, decors, lang, date_str)
+    pages = _deck_pages(project, shots, characters, decors, lang, date_str, style)
     writer = QPdfWriter(out_path)
     writer.setResolution(150)
     writer.setPageSize(QPageSize(QSizeF(320, 180), QPageSize.Unit.Millimeter,
@@ -494,14 +653,14 @@ def export_pitch_deck_pdf(out_path: str, project: dict | None = None,
 def export_pitch_deck_images(prefix_path: str, project: dict | None = None,
                              shots: list | None = None, characters: list | None = None,
                              decors: list | None = None, lang: str | None = None,
-                             date_str: str = "") -> list:
+                             date_str: str = "", style: str = "classic") -> list:
     """Exporte le deck en une suite d'images PNG (une par page). prefix_path sans
     extension (ou .png) → <prefix>_1.png, <prefix>_2.png… Retourne la liste écrite."""
     from PyQt6.QtGui import QImage, QPainter, QColor
     from PyQt6.QtCore import QRect
     project, shots, characters, decors, lang = _gather_deck_data(
         project, shots, characters, decors, lang)
-    pages = _deck_pages(project, shots, characters, decors, lang, date_str)
+    pages = _deck_pages(project, shots, characters, decors, lang, date_str, style)
     base = prefix_path[:-4] if prefix_path.lower().endswith(".png") else prefix_path
     out = []
     for i, draw in enumerate(pages):

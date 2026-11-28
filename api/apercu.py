@@ -862,7 +862,10 @@ def compose_mood_prompt(shot: dict, film_style: str = "", engine: str = "",
     # Les rôles sont calculés UNE fois : ils entrent dans la clé de cache et
     # partent au compositeur. Deux calculs séparés pourraient diverger, et une
     # clé qui ne décrit pas ce qu'a vu le compositeur rend le cache menteur.
-    _roles = _ref_roles(shot, building_ref, is_mapping)
+    from core.style_ref_engines import is_style_ref
+    # Images de style : aucune n'est un sujet. Le prompt doit décrire toute la
+    # scène, sans renvoyer à « Figure 1 ».
+    _roles = [] if is_style_ref(engine) else _ref_roles(shot, building_ref, is_mapping)
     _key = compose_cache_key(fiche, moment, surface, film_style, engine, kind,
                              _roles)
     if _sid and not force_fresh:
@@ -1090,6 +1093,14 @@ def run_generation_engine(engine_key: str, prompt: str, output_dir: str,
     from core import image_engines as _ie
     os.makedirs(output_dir, exist_ok=True)
     label = _ie.short_label(engine_key)
+    from core import style_ref_engines as _sre
+    _style_only = _sre.is_style_ref(engine_key)
+    if _style_only:
+        floor_plan = ""     # un plan schématique deviendrait le style de l'image
+        _missing = _sre.missing_message(
+            engine_key, list(ref_images or []) + list(inspiration_refs or []))
+        if _missing:
+            raise ValueError(_missing)
 
     # ── Mock (pas de clé fal.ai) : vignette de simulation, comme le mood Flux ──
     # Un gabarit ComfyUI n'a pas besoin de clé fal : pas de simulation pour lui.
@@ -1136,14 +1147,15 @@ def run_generation_engine(engine_key: str, prompt: str, output_dir: str,
             if cons: _parts.append(_MOOD_REF_DIRECTIVE)
             if insp: _parts.append(_INSPIRATION_REF_DIRECTIVE)
             if fp:   _parts.append(_FLOOR_PLAN_DIRECTIVE)
-            directive = "\n\n".join(_parts)
+            directive = "" if _style_only else "\n\n".join(_parts)
         ref_paths = ref_paths[:max_refs]
     elif is_mapping:
         # Moteur sans référence en mapping (le sélecteur filtre déjà, mais on
         # force au moins le rendu nocturne fond noir par sécurité).
         directive = _MAPPING_NIGHT_LOCK
 
-    ref_urls = [_upload_ref_robust(fal_client, p) for p in ref_paths]
+    ref_urls = (_sre.encode(engine_key, ref_paths) if _style_only
+                else [_upload_ref_robust(fal_client, p) for p in ref_paths])
     # Consigne EN TÊTE dès qu'il y a des images — mapping comme Cinéma. Le
     # raisonnement du 2026-07-27 ne dépend pas de l'édition : dès que des
     # références partent, l'appel bascule sur un endpoint /edit et le modèle
@@ -1184,6 +1196,9 @@ def run_generation_engine(engine_key: str, prompt: str, output_dir: str,
     out = os.path.join(output_dir, f"{uuid.uuid4().hex}.png")
     with open(out, "wb") as f:
         f.write(resp.content)
+    if _style_only:
+        # 1344×768 n'est pas du 16:9 exact : recadré, jamais étiré.
+        _sre.crop_to(out, _ie.ar_to_target(aspect_ratio or "16:9", resolution))
     # Même les moteurs à dimensions explicites peuvent arrondir (multiples de
     # 32, plafonds de surface) : la promesse du sélecteur est tenue ICI.
     return _conform_mood_definition(out, aspect_ratio, resolution)
@@ -1460,6 +1475,23 @@ class MoodBatchWorker(QThread):
         except Exception:
             _chain, _first_id = False, ""
 
+        # Cases de la fenêtre (persos / décor / accessoires…) posées sur une COPIE
+        # de chaque plan : le compositeur les lit aussi (core/mood_refs), sinon il
+        # annonçait un décor décoché qui ne partait pas (19/11/2026).
+        _ref_opts = {k: bool(self._options.get(k, True))
+                     for k in ("chars", "decor", "props", "vehicles", "hmc", "floor_plan")}
+        # Raccord IA (19/11/2026) : le mood du plan précédent relu avant chaque plan.
+        _raccord = bool(self._options.get("raccord"))
+        _rac_auto = bool(self._options.get("raccord_auto", True))
+        _rac_img = bool(self._options.get("raccord_image", False))
+        _rac_model = str(self._options.get("raccord_model", "opus") or "")
+        _all_shots = []
+        if _raccord:
+            try:
+                _all_shots = sb_api.list_shots()
+            except Exception:
+                _all_shots = list(self._shots)
+
         try:
             for i, shot in enumerate(self._shots):
                 if self._cancelled:
@@ -1468,6 +1500,20 @@ class MoodBatchWorker(QThread):
                 num   = shot.get("number", i + 1)
                 title = (shot.get("scene_title") or f"Plan {num}").strip()
                 self.shot_progress.emit(i + 1, total, f"Plan {num} — {title[:40]}")
+                shot = dict(shot)
+                shot["_ref_opts"] = dict(_ref_opts)
+
+                _rac = None
+                if _raccord:
+                    from core import mood_raccord as _mrc
+                    self.shot_progress.emit(i + 1, total, f"Plan {num} — 🎬 raccord IA…")
+                    _rac = _mrc.analyze(shot, _all_shots or None, model=_rac_model)
+                    _ok_rac = _rac.get("status") == "raccord"
+                    if _ok_rac and _rac_auto and _rac_img and _rac.get("prev_mood"):
+                        shot["_continuity_ref"] = _rac["prev_mood"]
+                    _mrc.record(shot["id"], _rac, applied=_ok_rac and _rac_auto)
+                    self.shot_progress.emit(i + 1, total,
+                                            f"Plan {num} — " + _mrc.status_line(_rac)[:90])
 
                 try:
                     # Composition IA du prompt final — UNE fois par plan, avant
@@ -1475,9 +1521,20 @@ class MoodBatchWorker(QThread):
                     # prompt, seul le tirage change. Composer par variation
                     # multiplierait la facture sans rien apporter.
                     _eng = (self._options.get("engine") or "").strip()
+                    from core import style_ref_engines as _sre
+                    if _sre.is_style_ref(_eng):
+                        # Avant la composition IA, qui est déjà facturée.
+                        from core import mood_refs as _mr
+                        _missing = _sre.missing_message(_eng, _mr.paths_of(
+                            _mr.reference_plan(shot, is_mapping=False, style_only=True)))
+                        if _missing:
+                            raise ValueError(_missing)
                     prompt, _compose_ok, _compose_why, _from_cache = \
                         compose_mood_prompt(shot, self._film_style, _eng,
                                             self._building_ref)
+                    if _rac and _rac.get("status") == "raccord" and _rac_auto:
+                        from core import mood_raccord as _mrc
+                        prompt = _mrc.apply_to_prompt(prompt, _rac.get("directives_en", ""))
                     if _compose_why:
                         # Le repli doit se LIRE : un lot qui retombe en silence
                         # sur le prompt déterministe donne des rendus différents

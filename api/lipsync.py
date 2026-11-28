@@ -306,7 +306,13 @@ class LipSyncWorker(QThread):
         audio_url = _upload_audio_robust(fal_client, wav_src)
         # La vidéo aussi doit être lisible par fal (résultat ComfyUI local,
         # fichier déjà téléchargé) — sinon rien n'est déposé, elle est reprise.
-        video_url = ensure_public_video_url(fal_client, self._video_url, tmp_dir)
+        src = self._video_url
+        if os.path.isfile(src or ""):
+            # clip local (synchro seule) : H.264 ≤ 1080p — Kling Lipsync refuse au-delà,
+            # et une source 4K ou ProRes n'est plus refusée en amont (14/11/2026)
+            from core.video_utils import ensure_engine_video
+            src = ensure_engine_video(src, emit=lambda m: self.progress.emit(22, m), max_height=1080) or src
+        video_url = ensure_public_video_url(fal_client, src, tmp_dir)
 
         # ── 3. Appel du moteur lip-sync choisi ─────────────────────────────────
         _eng = LIPSYNC_ENGINES.get(self._engine) or LIPSYNC_ENGINES[LIPSYNC_DEFAULT]

@@ -170,7 +170,7 @@ a = Analysis(
         # contiennent des clés API et des données de dev ; le code est
         # frozen-aware et les recrée dans %LOCALAPPDATA%\PANDORA\studio_images\.
         "window", "styles", "config", "engines", "imagegen",
-        "prompts", "projects", "chat",
+        "prompts", "projects", "chat", "style_refs",
         # ── Dictée vocale d'ORAKLE (27/10/2026) : installée par main.py dans un
         # try, moteur importé au premier clic → invisibles à l'analyse statique.
         "ui.dictation", "ui.dictation_panel", "core.dictation",

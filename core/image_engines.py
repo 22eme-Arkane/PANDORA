@@ -59,6 +59,19 @@ def _load_studio_engines():
 _SE = _load_studio_engines()
 
 
+def style_ref_encoder():
+    """`data_url` de studio_images/style_refs.py, chargé comme engines.py."""
+    path = os.path.join(_STUDIO_DIR, "style_refs.py")
+    if os.path.isfile(path):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_pandora_style_refs", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.data_url
+    import style_refs  # frozen : studio_images embarqué à plat
+    return style_refs.data_url
+
+
 # ── Moteurs présents UNIQUEMENT côté éléments (à réintégrer pour ne rien perdre) ─
 # Repris de core/config.py (endpoints/labels/prix) — GPT Image 2 et FLUX.2 pro ne
 # sont PAS dans le catalogue Studio IA. Sans eux, unifier sur le seul catalogue
@@ -192,6 +205,14 @@ def raster_engines() -> list:
 def engine_choices() -> list:
     """[(key, label)] pour peupler un QComboBox — ordre du catalogue."""
     return [(k, ENGINES[k]["label"]) for k in ENGINES]
+
+
+def prompt_only_engine_choices() -> list:
+    """[(key, label)] pour les menus SANS zone de références (extraction depuis le
+    scénario, variations de pièce, décor de « Changer le décor ») : un moteur qui
+    exige des images de style n'y aurait rien à envoyer."""
+    return [(k, v["label"]) for k, v in ENGINES.items()
+            if not v.get("refs", {}).get("style_only")]
 
 
 def edit_capable_engines() -> list:

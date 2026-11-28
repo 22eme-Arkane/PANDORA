@@ -326,8 +326,10 @@ class PageHMC(QWidget):
         # Sauvegarder, Ouvrir, Créer un élément HMC, Tout supprimer (rouge) —
         # puis les filtres type à sa droite.
         from ui.widgets import make_actions_menu_button
+        from ui.element_sheets_export import make_export_button   # 19/11/2026
         self._btn_actions = make_actions_menu_button(
-            bar, [self._btn_save_file, self._btn_open_file, btn_new],
+            bar, [self._btn_save_file, self._btn_open_file, btn_new,
+                  make_export_button(self, "hmc")],
             red_entry=btn_del_all)
         lay.addWidget(self._btn_actions)
         for _label in ["Tous"] + TYPES:

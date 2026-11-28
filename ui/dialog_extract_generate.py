@@ -158,7 +158,7 @@ class ExtractGenerateDialog(QDialog):
         # étant désormais écrit dans la GRAMMAIRE du moteur (core/image_grammar),
         # le moteur doit être choisi AVANT de lancer, pas subi.
         from core.config import load_config
-        from core.image_engines import engine_choices, reference_engine_choices
+        from core.image_engines import prompt_only_engine_choices, reference_engine_choices
         combo_ss = (
             f"QComboBox{{background:{CP['bg3']};border:1px solid {CP['border']};"
             f"border-radius:6px;color:{CP['text_primary']};font-size:10px;padding:0 8px;}}"
@@ -191,7 +191,7 @@ class ExtractGenerateDialog(QDialog):
 
         self._image_model_combo = _engine_row(
             translate("Moteur d'image"),
-            engine_choices(), load_config().get("image_model", "nb2"))
+            prompt_only_engine_choices(), load_config().get("image_model", "nb2"))
         # Même objet sous son ancien nom : le chemin « 7 vues » le lit déjà.
         self._room_image_model_combo = self._image_model_combo
         # Le second moteur (« Plan + raccords ») ne servait QUE au bouton

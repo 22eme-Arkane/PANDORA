@@ -302,11 +302,8 @@ def _decor_picker_dialog(parent: QWidget, current_decor_id: str) -> dict | None:
             thumb.setFixedSize(40, 34)
             d_img = decor.get("image_path", "")
             if d_img and os.path.isfile(d_img):
-                pix = QPixmap(d_img).scaled(
-                    40, 34, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-                pix = pix.copy((pix.width()-40)//2, (pix.height()-34)//2, 40, 34)
+                from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+                pix = card_pixmap(d_img, 40, 34) or QPixmap()
                 thumb.setPixmap(pix)
                 thumb.setStyleSheet("border-radius:4px;")
             else:
@@ -947,12 +944,8 @@ class _ShotRow(QFrame):
         def _fill_mini(lbl, path, empty_txt):
             w, h = lbl.width(), lbl.height()
             if path and os.path.isfile(path):
-                pix = QPixmap(path).scaled(
-                    w, h,
-                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                    Qt.TransformationMode.SmoothTransformation)
-                pix = pix.copy((pix.width() - w) // 2,
-                               (pix.height() - h) // 2, w, h)
+                from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+                pix = card_pixmap(path, w, h) or QPixmap()
                 lbl.setPixmap(pix)
                 lbl.setStyleSheet(f"background:{CP['bg3']};border:none;")
             else:
@@ -1401,11 +1394,8 @@ class _ShotRow(QFrame):
         d_thumb = QLabel()
         d_thumb.setFixedSize(38, 30)
         if d_img and os.path.isfile(d_img):
-            d_pix = QPixmap(d_img).scaled(
-                38, 30, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            d_pix = d_pix.copy((d_pix.width()-38)//2, (d_pix.height()-30)//2, 38, 30)
+            from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+            d_pix = card_pixmap(d_img, 38, 30) or QPixmap()
             d_thumb.setPixmap(d_pix)
             d_thumb.setStyleSheet("border-radius:3px;background:transparent;")
         else:
@@ -1674,12 +1664,8 @@ class _ShotRow(QFrame):
         _w = self._apercu_lbl.width() or 86
         _h = self._apercu_lbl.height() or 58
         if image_path and os.path.isfile(image_path):
-            pix = QPixmap(image_path).scaled(
-                _w, _h,
-                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            pix = pix.copy((pix.width() - _w)//2, (pix.height() - _h)//2, _w, _h)
+            from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+            pix = card_pixmap(image_path, _w, _h) or QPixmap()
             self._apercu_lbl.setPixmap(pix)
             self._apercu_lbl.setStyleSheet(f"background:{CP['bg3']};border:none;")
         else:
@@ -1697,11 +1683,8 @@ class _ShotRow(QFrame):
         if not (path and os.path.isfile(path)):
             return
         _w, _h = lbl.width() or 42, lbl.height() or 58
-        pix = QPixmap(path).scaled(
-            _w, _h,
-            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-            Qt.TransformationMode.SmoothTransformation)
-        pix = pix.copy((pix.width() - _w)//2, (pix.height() - _h)//2, _w, _h)
+        from ui.thumb_cache import card_pixmap   # vignette en cache (19/11/2026)
+        pix = card_pixmap(path, _w, _h) or QPixmap()
         lbl.setPixmap(pix)
         lbl.setStyleSheet(f"background:{CP['bg3']};border:none;")
 

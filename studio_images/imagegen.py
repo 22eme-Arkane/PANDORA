@@ -16,6 +16,7 @@ import time
 from PyQt6.QtCore import QThread, pyqtSignal
 
 import engines
+import style_refs
 
 
 def _subscribe(endpoint: str, arguments: dict | None = None, **kw) -> dict:
@@ -172,6 +173,7 @@ class ImageWorker(QThread):
             return
 
         n = len(self._jobs)
+        style_urls = None
         for i, ekey in enumerate(self._jobs):
             # « Annuler » interrompt la FILE : les images restantes ne sont pas
             # demandées — donc pas facturées. Sans ce test, annuler un lot de 10
@@ -182,8 +184,14 @@ class ImageWorker(QThread):
             base = 8 + int(i / n * 84)
             self.progress.emit(base, f"[{i + 1}/{n}] {name} — envoi à fal.ai…")
             try:
+                job_refs = ref_urls
+                sup = engines.ref_support(ekey)
+                if sup.get("style_only"):
+                    if style_urls is None:
+                        style_urls = [style_refs.data_url(p) for p in self._refs[:sup["max"]]]
+                    job_refs = style_urls
                 endpoint, args, out_kind = engines.build_request(
-                    ekey, self._prompt, self._target, self._res, ref_urls)
+                    ekey, self._prompt, self._target, self._res, job_refs)
                 result = _subscribe(endpoint, arguments=args)
 
                 self.progress.emit(base + int(84 / n * 0.6),

@@ -75,6 +75,8 @@ _GRAMMAR_BY_ENGINE = {
     "ideogram":         "plain",
     "ideogram4":        "plain",
     "recraft":          "plain",
+    "recraft_styles":     "plain",
+    "recraft_styles_pro": "plain",
 }
 
 # Libellés destinés à s'afficher À CÔTÉ du nom du moteur : ils décrivent la FORME

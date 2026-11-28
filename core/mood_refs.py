@@ -35,9 +35,19 @@ KIND_VEHICLE     = "vehicle"
 KIND_HMC         = "hmc"
 KIND_INSPIRATION = "inspiration"
 KIND_FLOOR_PLAN  = "floor_plan"
+#: Raccord IA (19/11/2026) : le mood du plan PRÉCÉDENT, joint sur option pour que
+#: le moteur garde lumière, météo, décor et état des costumes d'un plan à l'autre.
+KIND_CONTINUITY  = "continuity"
 
-#: Natures qui servent la COHÉRENCE (mêmes personnages, même décor).
-CONSISTENCY_KINDS = (KIND_CHARACTER, KIND_DECOR, KIND_PROP, KIND_VEHICLE, KIND_HMC)
+#: Natures qui servent la COHÉRENCE (mêmes personnages, même décor, raccord).
+CONSISTENCY_KINDS = (KIND_CHARACTER, KIND_DECOR, KIND_PROP, KIND_VEHICLE, KIND_HMC,
+                     KIND_CONTINUITY)
+
+#: Clés TRANSITOIRES qu'une fenêtre ou un lot pose sur une COPIE du plan, pour que
+#: l'envoi, le compositeur et l'encart lisent les mêmes choix. Jamais enregistrées
+#: (`core.storyboard.save_shot` les retire).
+SHOT_REF_OPTS_KEY   = "_ref_opts"        # {"chars": bool, "decor": bool, …}
+SHOT_CONTINUITY_KEY = "_continuity_ref"  # chemin du mood du plan précédent
 
 #: Plafond d'inspirations en mapping — chaque image pèse face au texte.
 DEFAULT_MAX_INSPIRATION_MAPPING = 2
@@ -52,6 +62,7 @@ _FR_LABEL = {
     KIND_HMC:         "HMC",
     KIND_INSPIRATION: "Inspiration",
     KIND_FLOOR_PLAN:  "Plan d'architecte",
+    KIND_CONTINUITY:  "Raccord",
 }
 
 
@@ -106,6 +117,11 @@ class MoodRef:
         if self.kind == KIND_HMC:
             return (f"COHÉRENCE — fiche HMC{_n} (habillage, maquillage, "
                     "coiffure). À respecter sur le personnage concerné.")
+        if self.kind == KIND_CONTINUITY:
+            return ("RACCORD — le mood du PLAN PRÉCÉDENT de la même scène. Garder "
+                    "sa lumière, son heure, sa météo, les éléments fixes du décor "
+                    "et l'état des costumes. Ne JAMAIS recopier son cadrage ni la "
+                    "pose des personnages : ce plan a sa propre caméra.")
         if self.kind == KIND_FLOOR_PLAN:
             return ("PLAN D'ARCHITECTE vu de dessus — repère d'agencement "
                     "seulement (murs, portes, meubles). Ne jamais le dessiner "
@@ -183,7 +199,8 @@ def _consistency_refs(shot: dict, opts: dict) -> list:
 def reference_plan(shot: dict, building_ref: str = "", is_mapping=None,
                    options: dict | None = None, inspiration_ref: str = "",
                    max_refs: int | None = None,
-                   max_inspiration_mapping: int = DEFAULT_MAX_INSPIRATION_MAPPING) -> list:
+                   max_inspiration_mapping: int = DEFAULT_MAX_INSPIRATION_MAPPING,
+                   style_only: bool = False) -> list:
     """Liste ORDONNÉE et PLAFONNÉE des images qui partent au moteur.
 
     Mapping  : façade (canevas) puis inspirations, plafonnées.
@@ -191,9 +208,16 @@ def reference_plan(shot: dict, building_ref: str = "", is_mapping=None,
 
     `max_refs` (capacité du moteur) tronque en fin de liste — c'est pourquoi le
     plan d'architecte, désigné au moteur comme « la DERNIÈRE image », vient en
-    dernier et disparaît le premier."""
+    dernier et disparaît le premier.
+
+    `style_only` (Recraft V4 Styles) : sans plan d'architecte, dont le dessin
+    schématique deviendrait le style de l'image."""
     shot = shot or {}
-    opts = options or {}
+    # Sans options explicites, on lit celles que la fenêtre ou le lot a posées sur
+    # le plan : le COMPOSITEUR (`api.apercu._ref_roles`) n'en reçoit pas, et
+    # annonçait donc un décor décoché qui ne partait pas — les « Figure n »
+    # suivantes étaient décalées (constat 19/11/2026).
+    opts = options if options is not None else (shot.get(SHOT_REF_OPTS_KEY) or {})
     if is_mapping is None:
         is_mapping = bool(building_ref and os.path.isfile(building_ref))
 
@@ -208,8 +232,11 @@ def reference_plan(shot: dict, building_ref: str = "", is_mapping=None,
         plan += [MoodRef(p, KIND_INSPIRATION) for p in _insp[:max_inspiration_mapping]]
     else:
         plan += _consistency_refs(shot, opts)
+        _cont = shot.get(SHOT_CONTINUITY_KEY) or ""
+        if _cont and os.path.isfile(_cont):
+            plan.append(MoodRef(_cont, KIND_CONTINUITY, "plan précédent"))
         plan += [MoodRef(p, KIND_INSPIRATION) for p in _insp]
-        if opts.get("floor_plan", True):
+        if not style_only and opts.get("floor_plan", True):
             try:
                 from core.decors import floor_plan_for_shot
                 _fp = floor_plan_for_shot(shot) or ""

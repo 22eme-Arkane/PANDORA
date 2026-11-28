@@ -100,7 +100,7 @@ class DecorSwapOptions(QFrame):
         self._engine.setStyleSheet(_combo_css())
         try:
             from core import image_engines as _ie
-            for key, lbl in _ie.engine_choices():
+            for key, lbl in _ie.prompt_only_engine_choices():
                 self._engine.addItem(lbl, key)
             _i = self._engine.findData(_ie.DEFAULT_ENGINE)
             if _i >= 0:

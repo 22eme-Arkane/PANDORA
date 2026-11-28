@@ -4379,6 +4379,39 @@ _FR_TO_EN: dict[str, str] = {
     "🎬  Pitch deck":               "🎬  Pitch deck",
     "Pitch deck":                   "Pitch deck",
     "Exporter le pitch deck":       "Export the pitch deck",
+    "GÉNÉRATION": "GENERATION",  # fenêtres Éditer harmonisées 19/11/2026
+    "✎  Suffixe de style (modifiable)": "✎  Style suffix (editable)",  # idem
+    'Raccord': 'Continuity',  # Raccord IA 19/11/2026
+    'Raccord IA (assistant réalisateur)': 'AI continuity (assistant director)',  # Raccord IA 19/11/2026
+    '🎬  Raccord IA — vérifier la continuité avec le mood du plan précédent': "🎬  AI continuity — check continuity with the previous shot's mood",  # Raccord IA 19/11/2026
+    "Avant chaque plan, l'IA relit le mood du plan précédent. S'il y a continuité (même séquence, pas d'ellipse), elle relève la lumière, la météo, le décor, l'état des costumes et le côté des personnages, et l'ajoute au prompt. Un appel d'analyse par plan.": "Before each shot, the AI reviews the previous shot's mood. If there is continuity (same sequence, no time jump), it notes the light, weather, set, state of the costumes and which side the characters are on, and adds it to the prompt. One analysis call per shot.",  # Raccord IA 19/11/2026
+    'Appliquer la correction automatiquement (sinon : proposée dans la fenêtre Mood)': 'Apply the correction automatically (otherwise: suggested in the Mood window)',  # Raccord IA 19/11/2026
+    'Joindre aussi le mood du plan précédent en image au moteur': "Also send the previous shot's mood to the engine as an image",  # Raccord IA 19/11/2026
+    'Plus fidèle pour la lumière et le décor, mais peut figer la composition. Sans cette case, seul le texte du raccord est envoyé.': 'More faithful for light and set, but may freeze the composition. Without this box, only the continuity text is sent.',  # Raccord IA 19/11/2026
+    'Opus 5.5 — le plus fin (recommandé)': 'Opus 5.5 — the finest (recommended)',  # Raccord IA 19/11/2026
+    'Sonnet 5.5 — bon compromis': 'Sonnet 5.5 — good balance',  # Raccord IA 19/11/2026
+    'Haiku 4.5 — économique': 'Haiku 4.5 — budget',  # Raccord IA 19/11/2026
+    'Moteur choisi dans les Paramètres': 'Engine chosen in Settings',  # Raccord IA 19/11/2026
+    'Joindre le mood du plan précédent (raccord)': "Attach the previous shot's mood (continuity)",  # Raccord IA 19/11/2026
+    'Envoie aussi au moteur le mood actif du plan précédent, pour garder la lumière, la météo et le décor. Peut figer la composition.': "Also sends the previous shot's active mood to the engine, to keep the light, weather and set. May freeze the composition.",  # Raccord IA 19/11/2026
+    '🎬  Raccord IA': '🎬  AI continuity',  # Raccord IA 19/11/2026
+    "L'assistant réalisateur relit le mood du plan précédent et ajoute au prompt ce qui doit rester raccord (lumière, météo, décor, costumes, côté des personnages). Analyse par Opus 5.5.": "The assistant director reviews the previous shot's mood and adds to the prompt what must stay consistent (light, weather, set, costumes, which side the characters are on). Analysis by Opus 5.5.",  # Raccord IA 19/11/2026
+    "— proposé : clique « Raccord IA » pour l'ajouter au prompt.": '— suggested: click “AI continuity” to add it to the prompt.',  # Raccord IA 19/11/2026
+    '🎬 Raccord IA — analyse du mood du plan précédent…': "🎬 AI continuity — analysing the previous shot's mood…",  # Raccord IA 19/11/2026
+    "⇩  Exporter les fiches en PDF": "⇩  Export sheets as PDF",  # fiches PDF 19/11/2026
+    "Exporte toutes les fiches de la page dans un PDF pour le dossier de production": "Exports every sheet on this page to a PDF for the production file",  # fiches PDF 19/11/2026
+    "Exporter les fiches": "Export sheets",  # fiches PDF 19/11/2026
+    "Aucune fiche à exporter.": "No sheet to export.",  # fiches PDF 19/11/2026
+    "Fiches exportées ✓": "Sheets exported ✓",  # fiches PDF 19/11/2026
+    "FICHES DE PRODUCTION": "PRODUCTION SHEETS",  # fiches PDF 19/11/2026
+    "fiches": "sheets",  # fiches PDF 19/11/2026
+    "Personnalité": "Personality",  # fiches PDF 19/11/2026
+    "Description visuelle détaillée": "Detailed visual description",  # fiches PDF 19/11/2026
+    "personnage": "character",  # fiches PDF 19/11/2026
+    "personnages": "characters",  # fiches PDF 19/11/2026
+    "accessoire": "prop",  # fiches PDF 19/11/2026
+    "accessoires": "props",  # fiches PDF 19/11/2026
+    "élément HMC": "HMC item",  # fiches PDF 19/11/2026
     "Aucun plan à présenter — générez d'abord un storyboard.":
         "No shots to present — generate a storyboard first.",
     "Échec de l'export :":          "Export failed:",
@@ -6058,6 +6091,10 @@ _FR_TO_EN: dict[str, str] = {
     "Nano Banana 2 (avec références)":   "Nano Banana 2 (with references)",
     "Flux (depuis le prompt seul)":      "Flux (from the prompt only)",
     "Envoyer les références des personnages": "Send character references",
+    "✅ 1 à 10 références de STYLE, obligatoires (pas le sujet) · le prix inclut 0,005 $ de création du style":
+        "✅ 1 to 10 STYLE references, required (not the subject) · price includes $0.005 style creation",
+    "Recraft V4 Styles : ajoutez une image de référence de style.":
+        "Recraft V4 Styles: add a style reference image.",
     "Envoyer les références des accessoires": "Send prop references",
     "Envoyer les références des véhicules":   "Send vehicle references",
     "Envoyer les références HMC (habillage, maquillage, coiffure)":
@@ -7067,6 +7104,12 @@ _FR_TO_EN: dict[str, str] = {
     "Cochez les acteurs DANS L'ORDRE où ils apparaissent à l'image, de gauche à droite (4 au plus). Leurs portraits remplaceront les personnes du clip.": "Tick the actors IN THE ORDER they appear in the frame, left to right (4 at most). Their portraits will replace the people in the clip.",
     "Aucun personnage du casting n'a de portrait.": "No cast character has a portrait.",
     "De gauche à droite : ": "Left to right: ",
+    "Durée hors des limites du moteur": "Duration outside the engine's limits",
+    "Ces clips ne conviennent pas au moteur choisi ; raccourcissez-les ou choisissez un autre moteur :": "These clips don't suit the chosen engine; shorten them or choose another engine:",
+    "Quelle mise en page ?": "Which layout?",
+    "Classique : couverture, casting, décors et découpage plan par plan. Ambiance : une page par séquence, les moods en grand et la description de chaque plan, sans fiche technique.": "Classic: cover, cast, sets and the shot-by-shot breakdown. Mood: one page per sequence, the mood images large and each shot's description, without technical sheets.",
+    "Classique": "Classic",
+    "Ambiance (moods)": "Mood (images)",
 }
 
 

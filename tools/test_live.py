@@ -8007,5 +8007,55 @@ def dictee_et_aiodos_a_part_live_27_10_2026():
 
 
 
+@test
+def recraft_v4_styles_live_22_11_2026():
+    """Live : Recraft V4 Styles proposé hors mapping, JAMAIS en mapping (des images de
+    style ne gardent pas la géométrie d'une façade)."""
+    import api.apercu as A
+    libre = [k for k, _ in A.mood_engine_choices(is_mapping=False)]
+    facade = [k for k, _ in A.mood_engine_choices(is_mapping=True)]
+    for k in ("recraft_styles", "recraft_styles_pro"):
+        assert k in libre and k not in facade, k
+
+
+
+@test
+def nouveau_projet_depuis_le_live_reste_live_28_11_2026():
+    """Constat Matthieu (28/11/2026) : « Nouveau projet » depuis la page Projets de PANDORA | Live
+    rouvrait l'application en Cinéma. La page (partagée avec le Cinéma) ouvrait la fenêtre de
+    création SANS mode → projet « cinema » par défaut → main.py ouvre PandoraWindow."""
+    import inspect
+    from PyQt6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    import ui.splash as SP
+    import ui.page_projects as PP
+    seen = {}
+
+    class _FakeDialog:
+        DialogCode = SP.NewProjectDialog.DialogCode
+
+        def __init__(self, parent=None, mode="cinema"):
+            seen["mode"] = mode
+
+        def exec(self):
+            return 0          # Annuler : on ne crée rien, on regarde seulement le mode
+
+    old = SP.NewProjectDialog
+    SP.NewProjectDialog = _FakeDialog
+    try:
+        page = PP.PageProjects({"name": "X", "mode": "cinema"}, mode="live")
+        page._on_new()
+        assert seen.get("mode") == "live", seen
+        seen.clear()
+        PP.PageProjects({"name": "Y", "mode": "live"})._on_new()
+        assert seen.get("mode") == "live", "sans mode explicite : celui du projet ouvert"
+        seen.clear()
+        PP.PageProjects({})._on_new()
+        assert seen.get("mode") == "cinema", "défaut Cinéma inchangé"
+    finally:
+        SP.NewProjectDialog = old
+    import live_window as LW
+    assert 'PageProjects(self._project, mode="live")' in inspect.getsource(LW)
+
 if __name__ == "__main__":
     sys.exit(main())

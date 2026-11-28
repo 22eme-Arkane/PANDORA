@@ -13,6 +13,10 @@ Schémas vérifiés sur fal.ai (juin 2026, relus le 2026-09-24) :
   style (AUTO|GENERAL|REALISTIC|DESIGN), image_urls (refs de style)
 - flux-pro/v1.1-ultra : aspect_ratio enum, output_format, image_url (1 réf)
 - recraft/v4.1/*      : image_size ({width,height} jusqu'à 14142), colors — 0,035 $
+- recraft/v4/style[/pro]/text-to-image (relu le 2026-11-22, SANS « fal-ai/ ») :
+  image_urls 1-10 (PNG/JPG/WEBP) OU style_id, style_match precise|flexible,
+  image_size ; réponse images + style_id. 0,035 $ (Pro 0,10 $), + 0,005 $ à chaque
+  requête qui crée son style depuis des images.
 - seedream v5 flash   : image_size 1024²–2048², num_images 1-6, /edit ≤ 10 image_urls — 0,027 $
 - qwen-image-2[/pro]  : image_size 512²–2048², num_images 1-4, negative_prompt,
   /edit 1-3 image_urls — 0,035 $ (Pro 0,075 $)
@@ -23,6 +27,15 @@ Schémas vérifiés sur fal.ai (juin 2026, relus le 2026-09-24) :
 # Ratios supportés par les moteurs basés sur aspect_ratio
 NANO_ASPECTS = ["21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3", "9:16"]
 FLUX_ASPECTS = ["21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16", "9:21"]
+
+# Recraft V4 Styles : l'API Recraft REJETTE toute taille hors de cette liste (doc
+# relue le 2026-11-22 ; fal ne dit pas s'il arrondit). Pro = les mêmes, × 2.
+RECRAFT_STYLE_SIZES = [(1024, 1024), (1536, 768), (768, 1536), (1280, 832), (832, 1280),
+                       (1216, 896), (896, 1216), (1152, 896), (896, 1152), (832, 1344),
+                       (1280, 896), (896, 1280), (1344, 768), (768, 1344)]
+_STYLE_REF_HINT = ("✅ 1 à 10 références de STYLE, obligatoires (pas le sujet) · "
+                   "le prix inclut 0,005 $ de création du style")
+_STYLE_REF_MISSING = "Recraft V4 Styles : ajoutez une image de référence de style."
 
 # Catalogue — l'ordre définit l'affichage dans le sélecteur.
 # "refs"   : support des images de référence, vérifié sur la doc fal.ai (juin 2026)
@@ -198,6 +211,31 @@ ENGINES = {
         "output":   "raster",
         "refs":     {"max": 0, "hint": "❌ ce moteur ignore les images de référence"},
     },
+    "recraft_styles": {
+        # Prix affiché = 0,035 $ + 0,005 $ : chaque requête part avec des images,
+        # donc crée son style. Libellé sans mot à traduire (lu tel quel en FR/EN).
+        "label":      "Recraft V4 Styles  ·  style refs 1–10 · 1K  ·  ~$0.04",
+        "endpoint":   "recraft/v4/style/text-to-image",
+        "kind":       "recraft_style",
+        "size_scale": 1,
+        "family":     "Recraft",
+        "slug":       "recraft-v4-styles",
+        "output":     "raster",
+        "refs":       {"max": 10, "style_only": True,
+                       "hint": _STYLE_REF_HINT, "missing": _STYLE_REF_MISSING},
+    },
+    "recraft_styles_pro": {
+        # 0,10 $ + 0,005 $ de création du style.
+        "label":      "Recraft V4 Styles Pro  ·  style refs 1–10 · 2K  ·  ~$0.105",
+        "endpoint":   "recraft/v4/style/pro/text-to-image",
+        "kind":       "recraft_style",
+        "size_scale": 2,
+        "family":     "Recraft",
+        "slug":       "recraft-v4-styles-pro",
+        "output":     "raster",
+        "refs":       {"max": 10, "style_only": True,
+                       "hint": _STYLE_REF_HINT, "missing": _STYLE_REF_MISSING},
+    },
     "recraft_vector": {
         "label":    "Recraft V4.1 Vector  ·  LOGO SVG éditable  ·  ~$0.08",
         "endpoint": "fal-ai/recraft/v4.1/text-to-vector",
@@ -345,6 +383,15 @@ def _size_obj(target: tuple) -> dict:
     return {"width": int(w), "height": int(h)}
 
 
+def _recraft_style_size(target: tuple, scale: int) -> dict:
+    """Taille acceptée au ratio le plus proche de la cible."""
+    from math import log
+    w, h = target
+    r = log(w / h) if w and h else 0.0
+    sw, sh = min(RECRAFT_STYLE_SIZES, key=lambda s: abs(log(s[0] / s[1]) - r))
+    return _size_obj((sw * scale, sh * scale))
+
+
 def build_request(engine_key: str, prompt: str, target: tuple,
                   resolution: str, ref_urls: list):
     """Retourne (endpoint, args, output_kind) pour le moteur demandé.
@@ -448,6 +495,17 @@ def build_request(engine_key: str, prompt: str, target: tuple,
         if refs:
             args["image_urls"] = refs[:10]
         return e["endpoint"], args, "raster"
+
+    if kind == "recraft_style":
+        # Pas de style_id ici : Recraft le refuse à côté d'images de référence.
+        if not refs:
+            raise ValueError(e["refs"]["missing"])
+        return e["endpoint"], {
+            "prompt":      prompt,
+            "image_size":  _recraft_style_size(target, e["size_scale"]),
+            "image_urls":  refs[:e["refs"]["max"]],
+            "style_match": "precise",
+        }, "raster"
 
     # recraft (raster ou vector)
     args = {"prompt": prompt, "image_size": _size_obj(target)}

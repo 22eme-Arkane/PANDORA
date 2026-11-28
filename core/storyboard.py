@@ -439,6 +439,9 @@ def save_shot(data: dict, version_id: str = DEFAULT_VERSION_ID) -> dict:
     pid = get_project_id()
     if pid and not data.get("project_id"):
         data["project_id"] = pid
+    # Clés transitoires des références du Mood (core/mood_refs) : jamais sur disque.
+    data.pop("_ref_opts", None)
+    data.pop("_continuity_ref", None)
     index = _load_index()
     now = datetime.now().isoformat()
 

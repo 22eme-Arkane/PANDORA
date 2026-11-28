@@ -205,10 +205,12 @@ class PageProjects(QWidget):
     """Page de gestion des projets — signal switch_requested(dict) émis quand on change de projet."""
     switch_requested = pyqtSignal(dict)
 
-    def __init__(self, current_project: dict):
+    def __init__(self, current_project: dict, mode: str = ""):
         super().__init__()
         self._current = current_project or {}
-        self._mode = self._current.get("mode", "cinema") or "cinema"
+        # `mode` = l'ÉDITION qui affiche la page (« live » depuis la fenêtre Live) ;
+        # sans lui, le mode du projet ouvert. Il décide du mode des projets CRÉÉS ici.
+        self._mode = mode or self._current.get("mode", "cinema") or "cinema"
         self.setStyleSheet(f"background:{CP['bg0']};")
 
         root = QVBoxLayout(self)
@@ -586,7 +588,10 @@ class PageProjects(QWidget):
 
     def _on_new(self):
         from ui.splash import NewProjectDialog
-        dlg = NewProjectDialog(self)
+        # Le mode de l'édition courante : sans lui, la fenêtre créait TOUJOURS un
+        # projet Cinéma, et un « Nouveau projet » lancé depuis PANDORA | Live
+        # rouvrait l'application en Cinéma (constat Matthieu, 28/11/2026).
+        dlg = NewProjectDialog(self, mode=self._mode)
         if dlg.exec() == NewProjectDialog.DialogCode.Accepted:
             data = dlg.get_project()
             if data:

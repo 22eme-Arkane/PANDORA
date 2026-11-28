@@ -4,7 +4,7 @@ import os
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QWidget, QProgressBar, QSizePolicy, QFrame, QTextEdit,
-    QComboBox, QSpinBox,
+    QComboBox, QSpinBox, QCheckBox,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QThread
 from core.i18n import translate
@@ -89,6 +89,24 @@ class _MoodPromptWorker(QThread):
             self.done.emit("", False, str(exc)[:200], False)
 
 
+class _RaccordWorker(QThread):
+    """Analyse de raccord d'UN plan (core/mood_raccord) hors du thread UI.
+    `done` et jamais `finished` (signal natif) ; émet TOUJOURS un dict."""
+
+    done = pyqtSignal(dict)
+
+    def __init__(self, shot: dict):
+        super().__init__()
+        self._shot = dict(shot or {})
+
+    def run(self):
+        try:
+            from core import mood_raccord as _mrc
+            self.done.emit(_mrc.analyze(self._shot, model=_mrc.DEFAULT_MODEL))
+        except Exception as exc:
+            self.done.emit({"status": "erreur", "reason_fr": str(exc)[:160]})
+
+
 class _StartImageWorker(QThread):
     """Génère l'image de DÉPART (état 0) du premier plan — chaîne d'images.
 
@@ -122,7 +140,14 @@ class MoodDialog(QDialog):
 
     def __init__(self, parent, shot: dict):
         super().__init__(parent)
-        self._shot        = shot
+        # COPIE : on y pose des clés transitoires (cases des références, mood du
+        # plan précédent) que l'envoi, le compositeur et l'encart lisent tous les
+        # trois (core/mood_refs) ; elles ne doivent jamais toucher la ligne du
+        # storyboard, ni le disque (save_shot les retire de toute façon).
+        self._shot        = dict(shot)
+        self._shot["_ref_opts"] = {"chars": True, "decor": True, "props": True,
+                                   "vehicles": True, "hmc": True, "floor_plan": True}
+        self._raccord_worker = None
         self._paths: list[str] = []
         self._active_idx  = 0
         self._current_idx = 0
@@ -396,6 +421,14 @@ class MoodDialog(QDialog):
         self._compose_ctl.auto_changed.connect(self._on_auto_compose_changed)
         root.addWidget(self._compose_ctl)
         root.addWidget(self._prompt_edit)
+        # Raccord IA (19/11/2026) : ce que l'assistant réalisateur a relevé.
+        self._raccord_lbl = QLabel("")
+        self._raccord_lbl.setWordWrap(True)
+        self._raccord_lbl.setStyleSheet(
+            f"color:{CP['accent']};font-size:10px;background:transparent;")
+        self._raccord_lbl.setVisible(False)
+        root.addWidget(self._raccord_lbl)
+        self._show_raccord(self._shot.get("raccord") or {})
 
         # Premier remplissage : prompt écrit pour le moteur sélectionné.
         self._reset_prompt()
@@ -420,6 +453,29 @@ class MoodDialog(QDialog):
             f"color:{CP['accent']};font-size:10px;font-weight:800;"
             f"background:transparent;border:none;")
         _rf_outer.addWidget(self._refs_title)
+        # Cases de cette fenêtre (19/11/2026) : le lot avait « Envoyer la
+        # référence du décor », pas le Mood d'un seul plan — l'image du décor
+        # partait toujours. Et le mood du plan précédent, joint pour le raccord.
+        _cb_css = (f"QCheckBox{{color:{CP['text_secondary']};font-size:10px;"
+                   f"background:transparent;border:none;spacing:6px;}}")
+        _opt_row = QHBoxLayout()
+        _opt_row.setContentsMargins(0, 0, 0, 0)
+        _opt_row.setSpacing(16)
+        self._cb_decor_ref = QCheckBox(translate("Envoyer la référence du décor"))
+        self._cb_decor_ref.setChecked(True)
+        self._cb_decor_ref.setStyleSheet(_cb_css)
+        self._cb_decor_ref.toggled.connect(self._on_ref_options_changed)
+        _opt_row.addWidget(self._cb_decor_ref)
+        self._cb_prev_mood = QCheckBox(translate("Joindre le mood du plan précédent (raccord)"))
+        self._cb_prev_mood.setChecked(False)
+        self._cb_prev_mood.setStyleSheet(_cb_css)
+        self._cb_prev_mood.setToolTip(translate(
+            "Envoie aussi au moteur le mood actif du plan précédent, pour garder la "
+            "lumière, la météo et le décor. Peut figer la composition."))
+        self._cb_prev_mood.toggled.connect(self._on_ref_options_changed)
+        _opt_row.addWidget(self._cb_prev_mood)
+        _opt_row.addStretch()
+        _rf_outer.addLayout(_opt_row)
         _rf_scroll = QScrollArea()
         _rf_scroll.setFixedHeight(74)
         _rf_scroll.setWidgetResizable(True)
@@ -586,6 +642,14 @@ class MoodDialog(QDialog):
         # décochée par défaut (l'audit a montré que le masque ne s'était en fait
         # jamais appliqué : façade RGBA refusée en silence, réparée depuis).
 
+        self._btn_raccord = _btn("🎬  Raccord IA")
+        self._btn_raccord.setToolTip(translate(
+            "L'assistant réalisateur relit le mood du plan précédent et ajoute au "
+            "prompt ce qui doit rester raccord (lumière, météo, décor, costumes, "
+            "côté des personnages). Analyse par Opus 5.5."))
+        self._btn_raccord.clicked.connect(self._on_raccord)
+        acts.addWidget(self._btn_raccord)
+
         self._btn_generate = _btn("✦  Générer une variation")
         self._btn_generate.clicked.connect(self._generate)
         acts.addWidget(self._btn_generate)
@@ -683,16 +747,18 @@ class MoodDialog(QDialog):
         _eng = self._current_engine()
         try:
             from core import image_engines as _ie
-            _max = int(_ie.ref_support(_eng).get("max", 0) or 0)
+            _sup = _ie.ref_support(_eng)
+            _max = int(_sup.get("max", 0) or 0)
+            _style_only = bool(_sup.get("style_only"))
         except Exception:
-            _max = 0
+            _max, _style_only = 0, False
         try:
             from core import mood_refs as _mr
             from api.apercu import _resolve_building_ref
             _plan = _mr.reference_plan(self._shot,
                                        building_ref=_resolve_building_ref(),
                                        is_mapping=self._is_mapping(),
-                                       max_refs=_max)
+                                       max_refs=_max, style_only=_style_only)
         except Exception:
             _plan = []
 
@@ -834,6 +900,73 @@ class MoodDialog(QDialog):
 
     def _current_engine(self) -> str:
         return self._engine_combo.currentData() or "nb2"
+
+    # ── Raccord IA et cases des références (19/11/2026) ──────────────────────
+
+    def _on_ref_options_changed(self, *_a):
+        self._shot.setdefault("_ref_opts", {})["decor"] = self._cb_decor_ref.isChecked()
+        self._shot.pop("_continuity_ref", None)
+        if self._cb_prev_mood.isChecked():
+            from core import mood_raccord as _mrc
+            _prev = _mrc.previous_shot(self._shot)
+            _img = _mrc.active_mood(_prev) if _prev else ""
+            if _img:
+                self._shot["_continuity_ref"] = _img
+        self._refresh_refs_row()
+        # Les images annoncées changent : la composition doit les redécrire.
+        if not self._prompt_dirty:
+            self._reset_prompt()
+
+    def _show_raccord(self, r: dict):
+        if not hasattr(self, "_raccord_lbl"):
+            return
+        if not r or not r.get("status"):
+            self._raccord_lbl.setVisible(False)
+            return
+        from core.mood_raccord import status_line
+        _t = translate(status_line(r))
+        if r.get("status") == "raccord" and not r.get("applied"):
+            _t += "  " + translate("— proposé : clique « Raccord IA » pour l'ajouter au prompt.")
+        if r.get("issues_fr"):
+            _t += "\n⚠ " + r["issues_fr"]
+        self._raccord_lbl.setText(_t)
+        self._raccord_lbl.setVisible(True)
+
+    def _apply_raccord(self, r: dict):
+        from core.mood_raccord import apply_to_prompt, record
+        if r.get("status") == "raccord" and r.get("directives_en"):
+            self._set_prompt_text(apply_to_prompt(
+                self._prompt_edit.toPlainText(), r["directives_en"]))
+            # Le texte est désormais celui de l'utilisateur : une recomposition
+            # automatique ne doit pas l'effacer.
+            self._prompt_dirty = True
+            r = dict(r, applied=True)
+        self._shot["raccord"] = r
+        record(self._shot.get("id", ""), r, applied=bool(r.get("applied")))
+        self._show_raccord(r)
+
+    def _on_raccord(self):
+        _r = self._shot.get("raccord") or {}
+        # Une proposition laissée par le lot : on l'applique sans repayer.
+        if _r.get("status") == "raccord" and not _r.get("applied") and _r.get("directives_en"):
+            self._apply_raccord(_r)
+            return
+        if self._raccord_worker is not None and self._raccord_worker.isRunning():
+            return
+        self._btn_raccord.setEnabled(False)
+        self._raccord_lbl.setText(translate("🎬 Raccord IA — analyse du mood du plan précédent…"))
+        self._raccord_lbl.setVisible(True)
+        w = _RaccordWorker(self._shot)
+        w.done.connect(self._on_raccord_done)
+        self._raccord_worker = w
+        w.start()
+
+    def _on_raccord_done(self, r: dict):
+        try:
+            self._btn_raccord.setEnabled(True)
+            self._apply_raccord(r or {})
+        except Exception:
+            pass
 
     def _set_prompt_text(self, text: str):
         """Écrit le prompt SANS le marquer comme retouché à la main."""
@@ -1016,6 +1149,12 @@ class MoodDialog(QDialog):
                 self._refresh_grammar_label()
                 return
             if (prompt or "").strip():
+                _r = self._shot.get("raccord") or {}
+                if _r.get("status") == "raccord" and _r.get("applied"):
+                    # Le lot a appliqué le raccord à ce plan : ce qui s'affiche
+                    # (et repart si on régénère) doit l'inclure — WYSIWYG.
+                    from core.mood_raccord import apply_to_prompt
+                    prompt = apply_to_prompt(prompt.strip(), _r.get("directives_en", ""))
                 self._set_prompt_text(prompt.strip())
             self._refresh_grammar_label()
         except Exception:
@@ -1550,6 +1689,8 @@ class MoodDialog(QDialog):
         # sur le défaut de l'API et rendu le sélecteur inopérant une fois sur deux.
         _opts = {"resolution": self._res_combo.resolution_key(),
                  "aspect_ratio": self._ratio_combo.ratio()}
+        # Cases des références (même liste que l'encart et le compositeur).
+        _opts.update(self._shot.get("_ref_opts") or {})
         if engine:
             _opts["engine"] = engine
         self._worker = MoodGenerationWorker(self._shot, apercu_dir,
