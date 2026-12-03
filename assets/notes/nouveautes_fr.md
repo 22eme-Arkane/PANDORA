@@ -1,3 +1,17 @@
+## 2.7.4 · 2026-12-03
+
+**Des plans gratuits, calculés sur tes machines, par AIODOS.**
+
+- **D'abord le distributeur, puis le moteur.** Dans le Studio IA (Cinéma et Live), le menu
+  « Distributeur » propose désormais **AIODOS** et **ComfyUI** à côté de fal, BytePlus,
+  Runware et PiAPI, et la liste des moteurs suit : PiAPI ne montre que ce que PiAPI vend,
+  ComfyUI les gabarits de ce PC, AIODOS ses propres modèles.
+- **Les modèles d'AIODOS dans PANDORA** : Wan 2.1, Wan 2.2, MiniMax H3… calculés sur ce PC
+  ou tes autres machines, pour 0 $ (à partir de la description seule pour l'instant). La
+  résolution est celle du modèle. Un modèle sous licence restrictive (MiniMax H3) s'utilise
+  une fois sa licence acceptée dans AIODOS.
+- Pour l'activer : Paramètres → AIODOS → « Demander l'accès manquant ».
+
 ## 2.7.3 · 2026-11-19
 
 **Un pitch deck lisible de bout en bout, et le Live qui reste en Live.**

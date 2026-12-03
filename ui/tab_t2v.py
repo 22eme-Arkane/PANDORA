@@ -191,6 +191,10 @@ def _make_ext_worker(model: str, params: dict):
     if model in ("minimax-h3", "minimax-h3-max", "minimax-h3-max-turbo",
                  "minimax-h3-local", "comfy"):
         p["mode"] = "i2v" if p.get("image_path") else "t2v"
+    if str(model).startswith("aiodos:"):
+        # Modèles d'AIODOS lui-même (Wan, MiniMax H3… : core/aiodos_native, 30/11/2026)
+        from api.aiodos_native import AiodosNativeWorker
+        return AiodosNativeWorker(p)
     if model == "comfy":
         from core import comfy_h3 as _h3c
         from api.comfy import ComfyWorker
@@ -3339,7 +3343,12 @@ class TabT2V(QScrollArea):
         # « recommandé » — les autres moteurs ne donnent pas encore d'aussi
         # bons résultats sur ce workflow.
         from core.engine_caps import sequence_engines
-        self.cb_model = combo(sequence_engines(_ENGINES, use_keyframes=False,
+        # Le DISTRIBUTEUR choisit les moteurs proposés (demande Matthieu
+        # 30/11/2026, core/studio_distribution) : PiAPI ne montre que ce que
+        # PiAPI vend, AIODOS ses propres modèles, ComfyUI les gabarits de ce PC.
+        from core import studio_distribution as _sd
+        self._engine_dist = _sd.current()
+        self.cb_model = combo(self._engines_for_dist(self._engine_dist) or sequence_engines(_ENGINES, use_keyframes=False,
                                                recommended=("seedance-2.0",)))
         self.cb_model.currentIndexChanged.connect(self._on_engine_changed)
         self.cb_ratio = combo(["16:9 — Paysage", "9:16 — Portrait", "4:3", "3:4"])
@@ -3364,10 +3373,10 @@ class TabT2V(QScrollArea):
         self._distrib_forced: dict = {}
 
         for (row, col), lbl, widget in [
-            ((0, 0), "Moteur de génération", self.cb_model),
-            ((0, 1), "Ratio",      self.cb_ratio),
+            ((0, 0), "Distributeur", self._distrib),
+            ((0, 1), "Moteur de génération", self.cb_model),
             ((1, 0), "Résolution", self.cb_res),
-            ((1, 1), "Distributeur", self._distrib),
+            ((1, 1), "Ratio",      self.cb_ratio),
         ]:
             g = QWidget()
             l = QVBoxLayout(g)
@@ -4843,7 +4852,8 @@ class TabT2V(QScrollArea):
         self.cb_ratio.setEnabled(key not in _FIXED_RATIO_ENGINES)
         self._rebuild_res_options(key)
         if hasattr(self, "_ref_compat_banner"):
-            self._ref_compat_banner.setVisible(key in _TEXT_FALLBACK_ENGINES)
+            self._ref_compat_banner.setVisible(key in _TEXT_FALLBACK_ENGINES
+                                               or str(key).startswith("aiodos:"))
         self._refresh_distrib()
         # « Éléments injectés » relit la durée et la résolution du NOUVEAU
         # moteur : il ne se recalculait qu'au changement de grammaire (2.0 → 2.5,
@@ -4861,6 +4871,11 @@ class TabT2V(QScrollArea):
             options = _res_opts(key, options)
         except Exception:
             pass
+        # Modèle d'AIODOS : la taille vient du modèle, une seule entrée (03/12/2026)
+        native = str(key).startswith("aiodos:")
+        if native:
+            from core import aiodos_native as _an
+            options = [_an.resolution_option(key)]
         prev = self.cb_res.currentData() or self.cb_res.currentText()
         self.cb_res.blockSignals(True)
         self.cb_res.clear()
@@ -4876,13 +4891,52 @@ class TabT2V(QScrollArea):
             idx = self.cb_res.findData(_ENGINE_DEFAULT_RES.get(key, ""))
         self.cb_res.setCurrentIndex(max(0, idx))
         self.cb_res.blockSignals(False)
-        self.cb_res.setEnabled(key not in _FIXED_RES_ENGINES)
+        self.cb_res.setEnabled(key not in _FIXED_RES_ENGINES and not native)
 
     # ── Distributeur (menu à côté du moteur, 2026-10-04) ──────────────────────
 
+    def _engines_for_dist(self, dist: str) -> list:
+        """Les moteurs [(libellé, clé)] du distributeur : ceux du workflow
+        storyboard (sequence_engines), et en tête les modèles d'AIODOS, qui
+        partent de la description seule pour l'instant (« texte seul »)."""
+        try:
+            from core import studio_distribution as _sd
+            from core import aiodos_native as _an
+            from core.engine_caps import sequence_engines
+            items = _sd.engines_for(dist, _ENGINES)
+            native = [(f"{lbl}  · " + translate("texte seul"), key) for lbl, key in items
+                      if _an.is_native(key)]
+            plain = [e for e in items if not _an.is_native(e[1])]
+            return native + sequence_engines(plain, use_keyframes=False,
+                                             recommended=("seedance-2.0",))
+        except Exception:
+            return []
+
+    def _rebuild_engines(self, dist: str):
+        """Reconstruit le menu des moteurs pour ce distributeur, en gardant le
+        moteur choisi s'il y est encore."""
+        items = self._engines_for_dist(dist)
+        if not items:
+            return
+        cur = self._get_model()
+        self.cb_model.blockSignals(True)
+        try:
+            self.cb_model.clear()
+            for lbl, key in items:
+                self.cb_model.addItem(lbl, key)
+            i = self.cb_model.findData(cur)
+            self.cb_model.setCurrentIndex(i if i >= 0 else 0)
+        finally:
+            self.cb_model.blockSignals(False)
+        if self._get_model() != cur:
+            self._on_engine_changed()
+
     def _on_distrib_changed(self, _pid: str = ""):
-        """Nouveau distributeur : résolutions et prix relus, options regrisées,
-        estimation du bandeau recalculée."""
+        """Nouveau distributeur : la liste des moteurs suit (30/11/2026), puis
+        résolutions et prix relus, options regrisées, estimation recalculée."""
+        if _pid and _pid != getattr(self, "_engine_dist", ""):
+            self._engine_dist = _pid
+            self._rebuild_engines(_pid)
         self._rebuild_res_options(self._get_model())
         self._refresh_distrib()
         try:
@@ -5702,6 +5756,12 @@ class TabT2V(QScrollArea):
             _comfy_ok, _comfy_why = ensure_comfy_ready(self)
             if not _comfy_ok:
                 self.on_failed(_comfy_why)
+                return
+        elif str(_model_key).startswith("aiodos:"):
+            from core import aiodos_native as _an
+            _an_ok, _an_why = _an.ready()
+            if not _an_ok:
+                self.on_failed(_an_why)
                 return
         elif _model_key == "minimax-h3-local":
             from core import h3_local as _h3l

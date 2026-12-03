@@ -97,6 +97,30 @@ def _menu_keys(combo):
 # ══════════════════════════════════════════════════════════════════════════════
 
 @test
+def studio_live_distributeur_aiodos():
+    """Studio Live (30/11/2026) : le distributeur AIODOS propose les modèles
+    d'AIODOS (« aiodos:… », texte seul) et le gabarit ComfyUI sur mes machines ;
+    ComfyUI = les gabarits de ce PC ; l'ancien « H3 sd.cpp » de PANDORA n'est plus
+    proposé ; « aiodos:… » part vers le worker d'AIODOS."""
+    from core import aiodos_native as AN, studio_distribution as SD
+    from api.aiodos_native import AiodosNativeWorker
+    import ui.tab_t2v_live as T2VL
+    saved = AN.models
+    AN.models = lambda kind="video", refresh=False: [
+        {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "kind": "video"}]
+    try:
+        keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
+    finally:
+        AN.models = saved
+    assert keys == ["aiodos:wan2.2-ti2v-5b", "comfy"], keys
+    E = [("Seedance 2.0", "seedance-2.0"), ("ComfyUI", "comfy"), ("H3", "minimax-h3-local")]
+    assert [k for _, k in SD.engines_for(SD.COMFYUI, E)] == ["comfy"]
+    assert [k for _, k in SD.engines_for("fal", E)] == ["seedance-2.0"]
+    wk = T2VL._make_ext_worker("aiodos:wan2.2-ti2v-5b", {"prompt": "x"})
+    assert isinstance(wk, AiodosNativeWorker), type(wk)
+
+
+@test
 def json_parser_robuste():
     """_extract_json_array encaisse crochets/troncature/virgules/texte autour."""
     from api.live_screenplay import _extract_json_array as ex

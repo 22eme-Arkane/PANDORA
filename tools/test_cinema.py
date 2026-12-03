@@ -216,7 +216,9 @@ def edition_cinema_only():
     # « Modifier des clips », export « ambiance » du storyboard.
     # Build 2.7.3 (2026-11-19, perso non publiée) : pitch deck lisible (polices en pixels,
     # casting entier, ambiance 2 plans par page), fenêtres Éditer harmonisées, Raccord IA.
-    assert VERSION.split("-")[0] == "2.7.3", f"version attendue 2.7.3[-suffixe], lue {VERSION}"
+    # Version 2.7.4 (2026-12-03) : distributeurs AIODOS / ComfyUI dans le Studio IA, moteurs
+    # filtrés par distributeur, modèles d'AIODOS (Wan, MiniMax H3) par engines:native.
+    assert VERSION.split("-")[0] == "2.7.4", f"version attendue 2.7.4[-suffixe], lue {VERSION}"
     # ── UN SEUL numéro de version dans tout le produit ────────────────────────
     # Chaque endroit qui recopie le numéro à la main finit par diverger : la 2.0.0
     # est partie en build avec une charte d'utilisation estampillée 1.3.5, un .app
@@ -14402,6 +14404,188 @@ def aiodos_mes_machines():
 
 
 @test
+def aiodos_distributeur_et_modeles_natifs():
+    """Distributeurs du Studio (demande Matthieu, 30/11/2026) : « dans Distributeur,
+    AIODOS et ComfyUI plutôt que Local ; puis Wan, MiniMax… selon AIODOS ou ComfyUI ;
+    PiAPI → seulement ses moteurs ». (1) Le distributeur filtre les moteurs ;
+    (2) durée et format d'un plan → images et taille permises par le modèle ;
+    (3) droit, version, licence : le geste est DIT, rien ne part ; (4) une vidéo
+    Wan calculée par le faux AIODOS (moteur « native »), rapatriée par le worker
+    du Studio, 0 $ ; (5) les deux Studios routent « aiodos:… » vers ce worker."""
+    import shutil
+    import types
+    import core.config as cc
+    from aiodos_client import Keystore
+    from aiodos_client.fake import FakeAiodos
+    from core import aiodos as AD, aiodos_native as AN, comfy as _cf
+    from core import media_provider as mp, studio_distribution as SD
+    import api.comfy as APC
+    import api.h3_local as H3L
+
+    # ── 1. Le distributeur filtre les moteurs ───────────────────────────────
+    E = [("Seedance 2.0", "seedance-2.0"), ("Kling O3 Pro", "kling-o3-pro"),
+         ("ComfyUI", "comfy"), ("H3 sd.cpp", "minimax-h3-local")]
+    assert SD.engines_for(SD.COMFYUI, E) == [("ComfyUI", "comfy")]
+    fal = SD.engines_for("fal", E)
+    assert [k for _, k in fal] == ["seedance-2.0", "kling-o3-pro"], fal
+    pi = SD.engines_for("piapi", E)
+    assert pi and all(mp.provider_covers("piapi", k) for _, k in pi), pi
+    assert not any(k in SD.LOCAL_ENGINES for _, k in pi), pi
+    assert "minimax-h3-local" not in [k for d in ("fal", "piapi", SD.COMFYUI)
+                                      for _, k in SD.engines_for(d, E)]
+    saved_models = AN.models
+    AN.models = lambda kind="video", refresh=False: [
+        {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "kind": "video"},
+        {"id": "minimax-h3", "label": "MiniMax H3", "kind": "video",
+         "license_accepted": False}]
+    try:
+        ai = SD.engines_for(SD.AIODOS, E)
+    finally:
+        AN.models = saved_models
+    assert [k for _, k in ai] == ["aiodos:wan2.2-ti2v-5b", "aiodos:minimax-h3", "comfy"], ai
+    assert "licence à accepter" in ai[1][0] and "0 $" in ai[0][0], ai
+    assert SD.is_local(SD.AIODOS) and SD.is_local(SD.COMFYUI) and not SD.is_local("fal")
+
+    # ── 2. Durée et format → images et taille du modèle ─────────────────────
+    wan = {"fps": 16, "frames": {"base": 1, "step": 4, "max": 161, "default": 33},
+           "sizes": [{"width": 832, "height": 480}, {"width": 480, "height": 832}]}
+    assert AN.frames_for(wan, 5) == 81 and AN.frames_for(wan, 2) == 33
+    assert AN.frames_for(wan, 30) == 161 and AN.frames_for(wan, 0) == 1
+    assert AN.size_for(wan, "16:9") == (832, 480) and AN.size_for(wan, "9:16") == (480, 832)
+    assert AN.size_for({}, "16:9") == (832, 480)
+    assert AN.is_native("aiodos:wan2.2-ti2v-5b") and not AN.is_native("comfy")
+    assert AN.model_id(AN.key_for("minimax-h3")) == "minimax-h3"
+
+    # ── 3. Version d'AIODOS, droit : le geste est dit ───────────────────────
+    saved_status = AD.status
+    try:
+        AD.status = lambda *a, **k: types.SimpleNamespace(
+            state="ready", message="", features=["jobs", "engines"],
+            scopes=["engines:comfyui", "engines:native"])
+        ok, why = AN.ready()
+        assert not ok and "laissez-la se mettre à jour" in why, why
+        AD.status = lambda *a, **k: types.SimpleNamespace(
+            state="ready", message="", features=["jobs", "engines.native"],
+            scopes=["engines:comfyui"])
+        ok, why = AN.ready()
+        assert not ok and "Demander l'accès manquant" in why, why
+    finally:
+        AD.status = saved_status
+
+    # ── 4. Une vidéo Wan par le faux AIODOS ─────────────────────────────────
+    tmp = tempfile.mkdtemp(prefix="pandora_native_")
+    store = {}
+    env_saved = {v: os.environ.get(v) for v in ("AIODOS_DISCOVERY_FILE", "AIODOS_URL", "AIODOS_KEY")}
+    saved = (cc.load_config, cc.save_config, AD._keystore, _cf.discover,
+             APC._video_output_dir, H3L._to_mp4)
+    cc.load_config = lambda: dict(store)
+    cc.save_config = lambda c: (store.clear(), store.update(c))
+    AD._keystore = lambda: Keystore.memory()
+    _cf.discover = lambda *a, **k: None
+    APC._video_output_dir = lambda: tmp
+    H3L._to_mp4 = lambda path: path               # pas de ffmpeg sur un WebM factice
+    for v in ("AIODOS_URL", "AIODOS_KEY"):
+        os.environ.pop(v, None)
+    fake = FakeAiodos(auto_approve=True).start()
+    os.environ.update(fake.environ())
+    AD.reset()
+    AN.forget()
+    try:
+        ok, why = AN.ready()
+        assert not ok and "Paramètres → AIODOS" in why, why
+        assert AN.models() == [], "AIODOS pas prêt : aucun modèle, aucune exception"
+        from ui.aiodos_panel import _ConnectWorker
+        got = {}
+        cw = _ConnectWorker()
+        cw.done.connect(lambda st: got.setdefault("done", st))
+        cw.failed.connect(lambda m: got.setdefault("failed", m))
+        cw.run()
+        assert "done" in got, got
+        st = AD.status(max_age=0)
+        assert "engines:native" in st.scopes and "engines.native" in st.features, st
+        assert AN.ready() == (True, "")
+        AN.forget()
+        vids = AN.models("video")
+        ids = [m["id"] for m in vids]
+        assert "wan2.1-t2v-1.3b" in ids and "minimax-h3" in ids, ids
+        h3 = AN.describe("aiodos:minimax-h3")
+        assert h3 and not h3["license_accepted"], h3
+        # Licence restrictive non acceptée : refus AVANT l'envoi, avec son texte.
+        n_jobs = len(fake._jobs)
+        try:
+            AN.run("aiodos:minimax-h3", "a lighthouse", dest_dir=tmp)
+            raise AssertionError("licence non acceptée : refus attendu")
+        except RuntimeError as e:
+            assert "acceptez-la dans AIODOS" in str(e) and "Union européenne" in str(e), e
+        assert len(fake._jobs) == n_jobs, "rien ne doit partir"
+        # Modèle inconnu : dit, rien ne part.
+        try:
+            AN.run("aiodos:wan9", "x", dest_dir=tmp)
+            raise AssertionError("modèle inconnu : refus attendu")
+        except RuntimeError as e:
+            assert "mettez AIODOS à jour" in str(e), e
+        # Le worker du Studio : 9:16, 5 s → 81 images à 16 i/s, 480×832, 0 $.
+        from api.aiodos_native import AiodosNativeWorker
+        res, fails, msgs = [], [], []
+        w = AiodosNativeWorker({"model": "aiodos:wan2.1-t2v-1.3b", "prompt": "a lighthouse",
+                                "prompt_is_final": True, "duration": 5,
+                                "aspect_ratio": "9:16", "seed": 7})
+        w.finished.connect(res.append)
+        w.failed.connect(fails.append)
+        w.progress.connect(lambda p, m: msgs.append(m))
+        w.run()                                    # dans ce fil : signaux directs
+        assert not fails and res, (fails, msgs)
+        out = res[0]
+        assert out["credits_used"] == 0.0 and out["model"] == "aiodos-wan2.1-t2v-1.3b", out
+        assert out["resolution"] == "480×832" and out["seed"] == 7, out
+        assert abs(float(out["duration"]) - 81 / 16) < 0.02, out
+        assert os.path.dirname(out["local_path"]) == tmp and os.path.isfile(out["local_path"])
+        assert open(out["local_path"], "rb").read(4) == b"\x1a\x45\xdf\xa3", "le WebM rapatrié"
+        job = fake._jobs[fake.last_job_id]
+        assert job["engine"] == "native" and job["native_model"] == "wan2.1-t2v-1.3b", job
+        assert job["units"][0]["seed"] == 7 and job["label"].startswith("PANDORA · ")
+        assert any("CE-PC" in m for m in msgs), msgs
+        # Licence acceptée dans AIODOS : MiniMax H3 passe.
+        fake.accept_license("minimax-h3")
+        AN.forget()
+        got_h3 = AN.run("aiodos:minimax-h3", "a lighthouse", seconds=2, dest_dir=tmp)
+        assert got_h3["frames"] == 56 and got_h3["width"] == 864, got_h3
+
+        # ── 5. Les deux Studios routent « aiodos:… » vers ce worker ─────────
+        import ui.tab_t2v as T2V
+        import ui.tab_t2v_live as T2VL
+        for mod in (T2V, T2VL):
+            wk = mod._make_ext_worker("aiodos:wan2.1-t2v-1.3b", {"prompt": "x"})
+            assert isinstance(wk, AiodosNativeWorker), (mod.__name__, type(wk))
+        # Résolution : celle du modèle, une seule entrée, menu verrouillé (03/12/2026 :
+        # le menu proposait 1080p pour Wan 1.3B, qui sort en 832×480).
+        assert AN.resolution_option("aiodos:wan2.1-t2v-1.3b")[1] == "480p"
+        tab = T2V.TabT2V()
+        try:
+            tab._rebuild_res_options("aiodos:wan2.1-t2v-1.3b")
+            assert tab.cb_res.count() == 1 and tab.cb_res.currentData() == "480p"
+            assert not tab.cb_res.isEnabled() and "fixée par le modèle" in tab.cb_res.currentText()
+            tab._rebuild_res_options("seedance-2.0")
+            assert tab.cb_res.count() > 1 and tab.cb_res.isEnabled()
+        finally:
+            tab.deleteLater()
+    finally:
+        try:
+            fake.stop()
+        finally:
+            (cc.load_config, cc.save_config, AD._keystore, _cf.discover,
+             APC._video_output_dir, H3L._to_mp4) = saved
+            for v, val in env_saved.items():
+                if val is None:
+                    os.environ.pop(v, None)
+                else:
+                    os.environ[v] = val
+            AD.reset()
+            AN.forget()
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+@test
 def comfyui_une_entree_et_son_gabarit():
     """Demande Matthieu (22/10/2026) : « une très longue liste de ComfyUI ;
     j'aimerais juste un réglage ComfyUI et pouvoir choisir le moteur ». Dans
@@ -14751,7 +14935,8 @@ def aiodos_droit_manquant_et_lieux_28_10_2026():
         AD.reset()
         try:
             st = AD.status(max_age=0)
-            assert st.state == "ready" and AD.missing_scopes(st) == ["engines:comfyui"], st
+            # 30/11/2026 : PANDORA demande aussi les modèles d'AIODOS (engines:native)
+            assert st.state == "ready" and AD.missing_scopes(st) == ["engines:comfyui", "engines:native"], st
             ok, why = AD.ready_for_comfy()
             assert not ok and "« Demander l'accès manquant »" in why, why
             from ui.aiodos_panel import AiodosPanel, _ConnectWorker
@@ -14774,7 +14959,7 @@ def aiodos_droit_manquant_et_lieux_28_10_2026():
             cw.failed.connect(lambda m: got.setdefault("failed", m))
             cw.run()
             assert "done" in got and got["done"].upgraded, got
-            assert "engines:comfyui" in fake.key_record(key)["scopes"]
+            assert {"engines:comfyui", "engines:native"} <= set(fake.key_record(key)["scopes"])
             st = AD.status(max_age=0)
             assert AD.missing_scopes(st) == [] and AD.ready_for_comfy() == (True, "")
             panel._apply(st)

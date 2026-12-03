@@ -1,0 +1,88 @@
+"""core/studio_distribution.py — Le distributeur choisi dans le Studio IA décide des moteurs
+proposés (demande de Matthieu, 30/11/2026).
+
+« Dans Distributeur, mettre AIODOS et ComfyUI, et ensuite dans le choix du moteur, pouvoir
+sélectionner Wan, MiniMax… les moteurs disponibles selon AIODOS ou ComfyUI ; et si on
+sélectionne PiAPI, n'avoir que les moteurs présents chez ce distributeur, pareil pour les
+autres. »
+
+Distributeurs :
+  · payants (core/media_provider : fal, BytePlus, Runware, PiAPI) — les moteurs qu'ils
+    vendent ; en choisir un le met en tête de l'ordre de priorité, comme avant ;
+  · « aiodos » — les modèles d'AIODOS lui-même (core/aiodos_native : Wan, MiniMax H3…),
+    plus les gabarits ComfyUI calculés sur mes machines (réglage Calcul = AIODOS) ;
+  · « comfyui » — les gabarits ComfyUI de ce PC (Calcul = Ce PC).
+
+Le choix vit dans la config (`studio_distributor`) ; vide = le premier distributeur payant
+de l'ordre (le comportement d'avant).
+"""
+from __future__ import annotations
+
+AIODOS = "aiodos"
+COMFYUI = "comfyui"
+LOCAL = (AIODOS, COMFYUI)
+LABELS = {AIODOS: "AIODOS · mes machines (0 $)", COMFYUI: "ComfyUI · ce PC (0 $)"}
+#: Moteurs qui ne passent par aucun distributeur payant.
+LOCAL_ENGINES = {"comfy", "minimax-h3-local"}
+CONFIG_KEY = "studio_distributor"
+#: Le gabarit ComfyUI MiniMax H3, quand il est calculé sur mes machines par AIODOS.
+COMFY_ON_AIODOS = "MiniMax H3 · gabarit ComfyUI sur mes machines  (0 $)"
+
+
+def current(cfg: dict | None = None) -> str:
+    """Le distributeur du Studio : celui choisi, sinon le premier payant de l'ordre."""
+    from core import media_provider as mp
+    from core.config import load_config
+    cfg = load_config() if cfg is None else cfg
+    chosen = str(cfg.get(CONFIG_KEY) or "")
+    if chosen in LOCAL or chosen in mp.PROVIDERS:
+        return chosen
+    return mp.get_video_provider()
+
+
+def is_local(dist: str) -> bool:
+    return dist in LOCAL
+
+
+def choose(dist: str) -> None:
+    """Retient le distributeur : un payant passe en tête de l'ordre ; AIODOS ou ComfyUI
+    règlent le Calcul des gabarits ComfyUI (mes machines / ce PC)."""
+    from core import aiodos as _ad
+    from core import media_provider as mp
+    from core.config import load_config, save_config
+    if dist == AIODOS:
+        _ad.set_compute_mode(_ad.COMPUTE_AIODOS)
+    elif dist == COMFYUI:
+        _ad.set_compute_mode(_ad.COMPUTE_LOCAL)
+    cfg = load_config()                      # relu APRÈS set_compute_mode (config entière)
+    if dist in mp.PROVIDERS:
+        cfg = mp.promote_in_config(cfg, dist)
+    if cfg.get(CONFIG_KEY) != dist or dist in mp.PROVIDERS:
+        cfg[CONFIG_KEY] = dist
+        save_config(cfg)
+
+
+def engines_for(dist: str, engines: list) -> list:
+    """Les moteurs [(libellé, clé)] que ce distributeur propose, dans l'ordre de `engines`
+    (les moteurs d'AIODOS en tête de sa liste). Jamais vide pour un distributeur payant
+    qui ne vend rien : la liste reste alors celle de fal (repli), pour ne pas laisser le
+    Studio sans moteur."""
+    from core import media_provider as mp
+    if dist == COMFYUI:
+        return [e for e in engines if e[1] == "comfy"]
+    if dist == AIODOS:
+        from core import aiodos_native as an
+        found = [(an.engine_label(m), an.key_for(m["id"])) for m in an.models("video")]
+        found += [(COMFY_ON_AIODOS, "comfy")]
+        return found
+    paid = [e for e in engines if e[1] not in LOCAL_ENGINES]
+    if dist in mp.PROVIDERS and dist != "fal":
+        sold = [e for e in paid if mp.provider_covers(dist, e[1])]
+        return sold or paid
+    return paid
+
+
+def label(dist: str) -> str:
+    from core import media_provider as mp
+    from core.i18n import translate
+    return translate(LABELS[dist]) if dist in LABELS else mp.provider_short(dist)

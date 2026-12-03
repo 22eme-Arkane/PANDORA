@@ -4379,6 +4379,22 @@ _FR_TO_EN: dict[str, str] = {
     "🎬  Pitch deck":               "🎬  Pitch deck",
     "Pitch deck":                   "Pitch deck",
     "Exporter le pitch deck":       "Export the pitch deck",
+    'texte seul': 'text only',  # AIODOS natif / distributeurs 30/11/2026
+    'fixée par le modèle': 'set by the model',  # AIODOS natif 03/12/2026
+    'AIODOS · mes machines (0 $)': 'AIODOS · my machines ($0)',  # AIODOS natif / distributeurs 30/11/2026
+    'ComfyUI · ce PC (0 $)': 'ComfyUI · this PC ($0)',  # AIODOS natif / distributeurs 30/11/2026
+    'MiniMax H3 · gabarit ComfyUI sur mes machines  (0 $)': 'MiniMax H3 · ComfyUI template on my machines  ($0)',  # AIODOS natif / distributeurs 30/11/2026
+    'licence à accepter dans AIODOS': 'licence to accept in AIODOS',  # AIODOS natif / distributeurs 30/11/2026
+    'à télécharger dans AIODOS': 'to download in AIODOS',  # AIODOS natif / distributeurs 30/11/2026
+    'AIODOS calcule sur ce PC et tes machines : ses propres modèles (Wan, MiniMax H3…), et les gabarits ComfyUI. 0 $.': 'AIODOS computes on this PC and your machines: its own models (Wan, MiniMax H3…), and ComfyUI templates. $0.',  # AIODOS natif / distributeurs 30/11/2026
+    'ComfyUI calcule sur ce PC, avec les gabarits installés. 0 $.': 'ComfyUI computes on this PC, with the installed templates. $0.',  # AIODOS natif / distributeurs 30/11/2026
+    "Cette version d'AIODOS ne prête pas encore ses modèles aux applications : laissez-la se mettre à jour.": 'This version of AIODOS does not lend its models to applications yet: let it update.',  # AIODOS natif / distributeurs 30/11/2026
+    "PANDORA n'a pas le droit d'utiliser les modèles d'AIODOS : Paramètres → AIODOS → « Demander l'accès manquant ».": "PANDORA is not allowed to use AIODOS's models: Settings → AIODOS → “Request missing access”.",  # AIODOS natif / distributeurs 30/11/2026
+    'AIODOS ne connaît pas ce modèle ({model}) : mettez AIODOS à jour.': 'AIODOS does not know this model ({model}): update AIODOS.',  # AIODOS natif / distributeurs 30/11/2026
+    "La licence de {name} n'est pas encore acceptée dans AIODOS : lisez-la et acceptez-la dans AIODOS (Images et vidéos → Modèles).": 'The licence of {name} has not been accepted in AIODOS yet: read and accept it in AIODOS (Images and videos → Models).',  # AIODOS natif / distributeurs 30/11/2026
+    'Échec côté AIODOS : {reason}': 'AIODOS failed: {reason}',  # AIODOS natif / distributeurs 30/11/2026
+    "AIODOS n'a rendu aucun fichier.": 'AIODOS returned no file.',  # AIODOS natif / distributeurs 30/11/2026
+    "vidéos avec les modèles d'AIODOS (Wan, MiniMax H3…)": "videos with AIODOS's models (Wan, MiniMax H3…)",  # AIODOS natif / distributeurs 30/11/2026
     "GÉNÉRATION": "GENERATION",  # fenêtres Éditer harmonisées 19/11/2026
     "✎  Suffixe de style (modifiable)": "✎  Style suffix (editable)",  # idem
     'Raccord': 'Continuity',  # Raccord IA 19/11/2026

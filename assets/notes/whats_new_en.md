@@ -1,3 +1,17 @@
+## 2.7.4 · 2026-12-03
+
+**Free shots, computed on your own machines, through AIODOS.**
+
+- **Distributor first, then the engine.** In the AI Studio (Cinéma and Live), the
+  "Distributor" menu now offers **AIODOS** and **ComfyUI** next to fal, BytePlus, Runware
+  and PiAPI, and the engine list follows it: PiAPI shows only what PiAPI sells, ComfyUI the
+  templates of this PC, AIODOS its own models.
+- **AIODOS's own models in PANDORA**: Wan 2.1, Wan 2.2, MiniMax H3… computed on this PC or
+  your other machines, for $0 (from the description only for now). The resolution is the
+  model's own. A model under a restrictive licence (MiniMax H3) is used once its licence has
+  been accepted in AIODOS.
+- To enable it: Settings → AIODOS → "Request missing access".
+
 ## 2.7.3 · 2026-11-19
 
 **A pitch deck that reads from start to finish, and Live stays Live.**

@@ -37,18 +37,20 @@ import time
 
 APP_NAME = "PANDORA"
 APP_ID = "arkane.pandora"
-#: Droits demandés : la conversation (IA texte) et les travaux ComfyUI.
-SCOPES = ("chat", "engines:comfyui")
+#: Droits demandés : la conversation (IA texte), les travaux ComfyUI, et depuis le
+#: 30/11/2026 les modèles d'AIODOS lui-même (Wan, MiniMax H3… : core/aiodos_native).
+SCOPES = ("chat", "engines:comfyui", "engines:native")
 #: Ce que chaque droit permet, dit à l'utilisateur (droit manquant).
-SCOPE_LABELS = {"chat": "IA texte", "engines:comfyui": "images et vidéos (gabarits ComfyUI)"}
+SCOPE_LABELS = {"chat": "IA texte", "engines:comfyui": "images et vidéos (gabarits ComfyUI)",
+                "engines:native": "vidéos avec les modèles d'AIODOS (Wan, MiniMax H3…)"}
 #: Les cercles de calcul, dits à l'utilisateur (« friend » : nom d'un lieu de travail).
 PLACE_NAMES = {"here": "ce PC", "mine": "mes machines", "friends": "amis", "friend": "amis",
                "public": "réseau public"}
 #: Cercles de calcul demandés par défaut : ce PC et mes machines. Les amis et le
 #: réseau public ne reçoivent jamais les fiches ni les visages de PANDORA.
 WHERE_DEFAULT = ("here", "mine")
-PURPOSE = ("Calculer les images et les vidéos de PANDORA (gabarits ComfyUI) sur tes "
-           "machines, et traduire ou composer ses prompts.")
+PURPOSE = ("Calculer les images et les vidéos de PANDORA (gabarits ComfyUI, et les modèles "
+           "d'AIODOS comme Wan) sur tes machines, et traduire ou composer ses prompts.")
 
 #: Réglage « Calcul » des gabarits ComfyUI : ce PC (ComfyUI local, comme avant),
 #: mes machines par AIODOS, ou le réseau public d'AIODOS (27/10/2026 : les lieux

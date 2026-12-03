@@ -76,13 +76,29 @@ each version's news shown right inside the application.
 
 ## Download
 
-**[⬇ Download PANDORA v2.7.3 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.3/PANDORA_Setup_2.7.3.exe)**
+**[⬇ Download PANDORA v2.7.4 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.4/PANDORA_Setup_2.7.4.exe)**
 
-**[⬇ Download PANDORA v2.7.3 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.3/PANDORA_2.7.3.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
+**[⬇ Download PANDORA v2.7.4 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.4/PANDORA_2.7.4.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
 
 All versions: [Releases](../../releases)
 
 🌐 **Official 22eme ARKANE website: [22eme-arkane.com](https://22eme-arkane.com)**
+
+---
+
+## What's new in v2.7.4
+
+**Generate shots for free on your own machines, through AIODOS.**
+
+- **Choose the distributor first, then the engine.** In the AI Studio (Cinéma and Live), the
+  "Distributor" menu now offers **AIODOS** and **ComfyUI** next to fal, BytePlus, Runware and
+  PiAPI, and the engine list follows it: PiAPI shows only what PiAPI sells, ComfyUI the
+  templates of this PC, AIODOS its own models.
+- **AIODOS's own models in PANDORA**: Wan 2.1, Wan 2.2, MiniMax H3… computed on this PC or
+  your other machines, for $0 (from the description only for now). The resolution is the
+  model's own. A model under a restrictive licence (MiniMax H3) is used once its licence has
+  been accepted in AIODOS.
+- To enable it: Settings → AIODOS → "Request missing access".
 
 ---
 
@@ -955,7 +971,7 @@ per-engine mood prompts, same fixes.
 
 ### Windows
 
-1. Download `PANDORA_Setup_2.7.3.exe` from the link above and run it
+1. Download `PANDORA_Setup_2.7.4.exe` from the link above and run it
 2. If Windows shows *"Windows protected your PC"* (SmartScreen), click
    **More info** then **Run anyway** — the app is not code-signed yet
 3. Follow the installer and accept the Terms of Use
@@ -963,7 +979,7 @@ per-engine mood prompts, same fixes.
 
 ### macOS
 
-1. Download `PANDORA_2.7.3.dmg` from the link above
+1. Download `PANDORA_2.7.4.dmg` from the link above
 2. Open the DMG and drag **PANDORA** into **Applications**
 3. **First launch** — macOS will claim that *"PANDORA is damaged and can't be
    opened"*. **The app is not damaged** — macOS blocks apps that are not

@@ -158,10 +158,31 @@ class DistributorPicker(QWidget):
                     it = model.item(self.combo.count() - 1)
                     if it is not None:
                         it.setEnabled(False)
-            self.combo.setCurrentIndex(0)
+            # AIODOS et ComfyUI : les calculs sur ce PC ou mes machines, 0 $
+            # (demande Matthieu 30/11/2026, core/studio_distribution).
+            from core import studio_distribution as _sd
+            for pid in _sd.LOCAL:
+                self.combo.addItem(_sd.label(pid), pid)
+            chosen = _sd.current(cfg)
+            i = self.combo.findData(chosen)
+            self.combo.setCurrentIndex(i if i >= 0 else 0)
         finally:
             self._filling = False
+        if _sd.is_local(chosen):
+            self._refresh_local_hint(chosen)
+            return
         self._refresh_hint(cfg, engine_label or engine, avail or {})
+
+    def _refresh_local_hint(self, pid: str):
+        """L'explication d'AIODOS ou de ComfyUI : où se fait le calcul."""
+        from core import studio_distribution as _sd
+        if pid == _sd.AIODOS:
+            text = translate("AIODOS calcule sur ce PC et tes machines : ses propres modèles "
+                             "(Wan, MiniMax H3…), et les gabarits ComfyUI. 0 $.")
+        else:
+            text = translate("ComfyUI calcule sur ce PC, avec les gabarits installés. 0 $.")
+        self.hint.setText(text)
+        self.hint.setVisible(True)
 
     def _refresh_hint(self, cfg: dict, engine_label: str, av: dict):
         from core import media_provider as mp
@@ -201,12 +222,9 @@ class DistributorPicker(QWidget):
             return
         pid = self.combo.currentData() or "fal"
         try:
-            from core.config import load_config, save_config
-            from core.media_provider import promote_in_config
-            cfg = load_config()
-            if (cfg.get("video_provider_order") or [None])[0] != pid \
-                    or cfg.get("video_provider") != pid:
-                save_config(promote_in_config(cfg, pid))
+            # Un payant passe en tête de l'ordre ; AIODOS / ComfyUI règlent le Calcul.
+            from core import studio_distribution as _sd
+            _sd.choose(pid)
         except Exception:
             pass
         # Différé d'un tour : l'onglet reconstruit ce menu en réponse — pas
