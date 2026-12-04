@@ -76,13 +76,28 @@ each version's news shown right inside the application.
 
 ## Download
 
-**[⬇ Download PANDORA v2.7.4 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.4/PANDORA_Setup_2.7.4.exe)**
+**[⬇ Download PANDORA v2.7.5 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.5/PANDORA_Setup_2.7.5.exe)**
 
-**[⬇ Download PANDORA v2.7.4 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.4/PANDORA_2.7.4.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
+**[⬇ Download PANDORA v2.7.5 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.5/PANDORA_2.7.5.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
 
 All versions: [Releases](../../releases)
 
 🌐 **Official 22eme ARKANE website: [22eme-arkane.com](https://22eme-arkane.com)**
+
+---
+
+## What's new in v2.7.5
+
+**Every free engine of AIODOS and ComfyUI in the AI Studio.**
+
+- **ComfyUI's video templates as engines**: Wan 2.2 (14B and 5B), LTX-2, LTX-2.3, LTX-2.5,
+  Hunyuan Video 1.5, Kandinsky 5… are offered under the AIODOS and ComfyUI distributors, in
+  text → video and image → video (from the shot's mood). Duration and size follow the shot.
+  An engine whose model files are missing says so and offers to download them.
+- **AIODOS's models stay listed** even when AIODOS is not running yet.
+- **The banner speaks of AIODOS**: install it, launch it, grant access, accept a licence,
+  download a model — and never of ComfyUI when your machines do the computing.
+- The "No recent project" message is centred on the Projects page.
 
 ---
 
@@ -971,7 +986,7 @@ per-engine mood prompts, same fixes.
 
 ### Windows
 
-1. Download `PANDORA_Setup_2.7.4.exe` from the link above and run it
+1. Download `PANDORA_Setup_2.7.5.exe` from the link above and run it
 2. If Windows shows *"Windows protected your PC"* (SmartScreen), click
    **More info** then **Run anyway** — the app is not code-signed yet
 3. Follow the installer and accept the Terms of Use
@@ -979,7 +994,7 @@ per-engine mood prompts, same fixes.
 
 ### macOS
 
-1. Download `PANDORA_2.7.4.dmg` from the link above
+1. Download `PANDORA_2.7.5.dmg` from the link above
 2. Open the DMG and drag **PANDORA** into **Applications**
 3. **First launch** — macOS will claim that *"PANDORA is damaged and can't be
    opened"*. **The app is not damaged** — macOS blocks apps that are not

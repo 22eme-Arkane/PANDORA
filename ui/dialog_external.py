@@ -54,7 +54,8 @@ def _btn(text: str, accent: str, strong: bool = False) -> QPushButton:
 
 
 class ExternalDialog(QDialog):
-    def __init__(self, key: str, parent=None, status: _ex.Status | None = None):
+    def __init__(self, key: str, parent=None, status: _ex.Status | None = None,
+                 template: str = ""):
         super().__init__(parent)
         self._ext = _ex.EXTERNALS[key]
         self._status: _ex.Status | None = None
@@ -139,7 +140,12 @@ class ExternalDialog(QDialog):
             from core import comfy_catalog as _cc
             entries = _cc.load_cached()
             videos = _cc.load_cached_video()
-            if entries or videos:
+            try:                                   # gabarits de génération (04/12/2026)
+                from core import comfy_gen as _g
+                gens = _g.catalog()
+            except Exception:
+                gens = []
+            if entries or videos or gens:
                 trow = QHBoxLayout()
                 trow.setSpacing(8)
                 self._tpl_combo = QComboBox()
@@ -153,6 +159,13 @@ class ExternalDialog(QDialog):
                     self._tpl_combo.addItem(
                         f"🎞 {e.get('title') or e['name']}  ·  vidéo · {_cc._KIND_LABEL.get(e.get('kind'), 'outil')}"
                         f"  ·  {_cc.gb(int(e.get('size') or 0))}", e["name"])
+                # Gabarits de GÉNÉRATION vidéo (Studio IA : Wan 2.2, LTX-2, Hunyuan…).
+                for i, e in enumerate(gens):
+                    mode = "image → vidéo" if _g.mode_of(e) == "i2v" else "texte → vidéo"
+                    self._tpl_combo.insertItem(
+                        i, f"🎬 {e.get('title') or e['name']}  ·  {translate(mode)}", e["name"])
+                at = self._tpl_combo.findData(template) if template else 0
+                self._tpl_combo.setCurrentIndex(max(0, at))
                 trow.addWidget(self._tpl_combo, 1)
                 b_tpl = _btn("⬇  " + translate("Télécharger les modèles de ce gabarit"), CP["accent"])
                 b_tpl.clicked.connect(self._template_models)

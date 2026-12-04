@@ -24,6 +24,13 @@ LOCAL = (AIODOS, COMFYUI)
 LABELS = {AIODOS: "AIODOS · mes machines (0 $)", COMFYUI: "ComfyUI · ce PC (0 $)"}
 #: Moteurs qui ne passent par aucun distributeur payant.
 LOCAL_ENGINES = {"comfy", "minimax-h3-local"}
+
+
+def is_free_engine(key: str) -> bool:
+    """Moteur calculé chez soi (0 $) : gabarit ComfyUI, gabarit de génération, modèle
+    d'AIODOS."""
+    k = str(key or "")
+    return k in LOCAL_ENGINES or k.startswith(("comfy_gen:", "aiodos:"))
 CONFIG_KEY = "studio_distributor"
 #: Le gabarit ComfyUI MiniMax H3, quand il est calculé sur mes machines par AIODOS.
 COMFY_ON_AIODOS = "MiniMax H3 · gabarit ComfyUI sur mes machines  (0 $)"
@@ -69,17 +76,28 @@ def engines_for(dist: str, engines: list) -> list:
     Studio sans moteur."""
     from core import media_provider as mp
     if dist == COMFYUI:
-        return [e for e in engines if e[1] == "comfy"]
+        return [e for e in engines if e[1] == "comfy"] + gen_engines("local")
     if dist == AIODOS:
         from core import aiodos_native as an
-        found = [(an.engine_label(m), an.key_for(m["id"])) for m in an.models("video")]
+        found = [(an.engine_label(m), an.key_for(m["id"])) for m in an.catalog("video")]
         found += [(COMFY_ON_AIODOS, "comfy")]
-        return found
+        return found + gen_engines("aiodos")
     paid = [e for e in engines if e[1] not in LOCAL_ENGINES]
     if dist in mp.PROVIDERS and dist != "fal":
         sold = [e for e in paid if mp.provider_covers(dist, e[1])]
         return sold or paid
     return paid
+
+
+def gen_engines(where: str) -> list:
+    """Les gabarits vidéo de GÉNÉRATION de ComfyUI (Wan 2.2, LTX-2, Hunyuan 1.5…,
+    core/comfy_gen) en entrées de menu ; ceux dont les modèles manquent sur ce PC le
+    disent (« — modèles à télécharger »). Jamais d'exception : liste vide au pire."""
+    try:
+        from core import comfy_gen as g
+        return [(g.engine_label(e, where), g.engine_key(e["name"])) for e in g.catalog()]
+    except Exception:
+        return []
 
 
 def label(dist: str) -> str:

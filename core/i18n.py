@@ -4381,6 +4381,28 @@ _FR_TO_EN: dict[str, str] = {
     "Exporter le pitch deck":       "Export the pitch deck",
     'texte seul': 'text only',  # AIODOS natif / distributeurs 30/11/2026
     'fixée par le modèle': 'set by the model',  # AIODOS natif 03/12/2026
+    'image → vidéo': 'image → video',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'texte → vidéo': 'text → video',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'gabarit ComfyUI sur mes machines': 'ComfyUI template on my machines',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'ComfyUI ce PC': 'ComfyUI this PC',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'modèles à télécharger': 'models to download',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'AIODOS pas encore prêt': 'AIODOS not ready yet',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "AIODOS n'est pas installé sur cet ordinateur": 'AIODOS is not installed on this computer',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'il calcule ces moteurs gratuitement, sur ce PC et tes machines.': 'it runs these engines for free, on this PC and your machines.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'AIODOS est installé mais ne tourne pas.': 'AIODOS is installed but not running.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "Cette version d'AIODOS est trop ancienne pour PANDORA : mettez-la à jour.": 'This version of AIODOS is too old for PANDORA: please update it.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "PANDORA n'a pas encore accès à AIODOS.": 'PANDORA does not have access to AIODOS yet.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "La demande d'accès de PANDORA attend votre accord dans AIODOS.": "PANDORA's access request is waiting for your approval in AIODOS.",  # moteurs AIODOS / ComfyUI 04/12/2026
+    "Cette version d'AIODOS ne calcule pas encore ce moteur : mettez-la à jour.": 'This version of AIODOS cannot run this engine yet: please update it.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "PANDORA n'a pas encore le droit d'utiliser ce moteur dans AIODOS.": 'PANDORA is not yet allowed to use this engine in AIODOS.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'La licence de {name} est à accepter dans AIODOS.': 'The {name} licence must be accepted in AIODOS.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "{name} n'est pas encore téléchargé dans AIODOS.": '{name} is not downloaded in AIODOS yet.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'Installer AIODOS…': 'Install AIODOS…',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'Mettre à jour AIODOS…': 'Update AIODOS…',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "Demander l'accès…": 'Request access…',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'Ouvrir dans AIODOS': 'Open in AIODOS',  # moteurs AIODOS / ComfyUI 04/12/2026
+    "{name} n'est pas encore installé sur ce PC : {n} fichier(s) de modèle à télécharger.": '{name} is not installed on this PC yet: {n} model file(s) to download.',  # moteurs AIODOS / ComfyUI 04/12/2026
+    'Télécharger les modèles…': 'Download the models…',  # moteurs AIODOS / ComfyUI 04/12/2026
     'AIODOS · mes machines (0 $)': 'AIODOS · my machines ($0)',  # AIODOS natif / distributeurs 30/11/2026
     'ComfyUI · ce PC (0 $)': 'ComfyUI · this PC ($0)',  # AIODOS natif / distributeurs 30/11/2026
     'MiniMax H3 · gabarit ComfyUI sur mes machines  (0 $)': 'MiniMax H3 · ComfyUI template on my machines  ($0)',  # AIODOS natif / distributeurs 30/11/2026

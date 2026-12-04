@@ -176,6 +176,12 @@ def _make_ext_worker(model: str, params: dict):
     if model in ("minimax-h3", "minimax-h3-max", "minimax-h3-max-turbo",
                  "minimax-h3-local", "comfy"):
         p["mode"] = "i2v" if p.get("image_path") else "t2v"
+    if str(model).startswith("comfy_gen:"):
+        # Gabarits vidéo officiels de ComfyUI (Wan 2.2, LTX-2, Hunyuan 1.5… :
+        # core/comfy_gen, 04/12/2026), sur ce PC ou par AIODOS selon « Calcul ».
+        from api.comfy_gen import ComfyGenWorker
+        p["model_key"] = model
+        return ComfyGenWorker(p)
     if str(model).startswith("aiodos:"):
         # Modèles d'AIODOS lui-même (Wan, MiniMax H3… : core/aiodos_native, 30/11/2026)
         from api.aiodos_native import AiodosNativeWorker
@@ -4780,7 +4786,8 @@ class TabT2V(QScrollArea):
         self._rebuild_res_options(key)
         if hasattr(self, "_ref_compat_banner"):
             self._ref_compat_banner.setVisible(key in _TEXT_FALLBACK_ENGINES
-                                               or str(key).startswith("aiodos:"))
+                                               or str(key).startswith("aiodos:")
+                                               or self._gen_is_text_only(key))
         self._refresh_distrib()
         # « Éléments injectés » relit la durée et la résolution du NOUVEAU
         # moteur (parité Cinéma, 2026-10-03).
@@ -4801,6 +4808,9 @@ class TabT2V(QScrollArea):
         if native:
             from core import aiodos_native as _an
             options = [_an.resolution_option(key)]
+        elif str(key).startswith("comfy_gen:"):
+            # Gabarit ComfyUI : petit côté 480 ou 720, au format du ratio (04/12/2026)
+            options = [("480p", "480p"), ("720p", "720p")]
         prev = self.cb_res.currentData() or self.cb_res.currentText()
         self.cb_res.blockSignals(True)
         self.cb_res.clear()
@@ -4820,6 +4830,17 @@ class TabT2V(QScrollArea):
 
     # ── Distributeur (menu à côté du moteur, parité Cinéma 2026-10-04) ────────
 
+    @staticmethod
+    def _gen_is_text_only(key: str) -> bool:
+        """Gabarit ComfyUI « texte → vidéo » : les références ne partent pas."""
+        if not str(key).startswith("comfy_gen:"):
+            return False
+        try:
+            from core import comfy_gen as _g
+            return _g.mode_of(_g.describe(key) or {}) == "t2v"
+        except Exception:
+            return True
+
     def _engines_for_dist(self, dist: str) -> list:
         """Les moteurs [(libellé, clé)] du distributeur : ceux du workflow
         storyboard (sequence_engines), et en tête les modèles d'AIODOS, qui
@@ -4831,8 +4852,11 @@ class TabT2V(QScrollArea):
             items = _sd.engines_for(dist, _ENGINES)
             native = [(f"{lbl}  · " + translate("texte seul"), key) for lbl, key in items
                       if _an.is_native(key)]
-            plain = [e for e in items if not _an.is_native(e[1])]
-            return native + sequence_engines(plain)
+            # Gabarits de génération ComfyUI : hors de la table des capacités
+            # (sequence_engines les écarterait), leur libellé dit déjà t2v / i2v.
+            gen = [e for e in items if str(e[1]).startswith("comfy_gen:")]
+            plain = [e for e in items if not _an.is_native(e[1]) and e not in gen]
+            return native + sequence_engines(plain) + gen
         except Exception:
             return []
 
@@ -4862,6 +4886,11 @@ class TabT2V(QScrollArea):
             self._engine_dist = _pid
             self._rebuild_engines(_pid)
         self._rebuild_res_options(self._get_model())
+        # Le même moteur peut changer de chemin (MiniMax H3 : ComfyUI de ce PC ou
+        # AIODOS) : le bandeau relit l'état du bon module (constat 04/12/2026).
+        _banner = getattr(self, "_external_banner", None)
+        if _banner is not None:
+            _banner.set_engine(self._get_model())
         self._refresh_distrib()
         try:
             self._refresh_price_estimate()
@@ -5728,7 +5757,7 @@ class TabT2V(QScrollArea):
         self.progress.setVisible(True)
 
         _model_key = self._get_model()
-        if _model_key == "comfy":
+        if _model_key == "comfy" or str(_model_key).startswith("comfy_gen:"):
             # Selon « Calcul » (ui/comfy_choice) : ComfyUI de ce PC lancé et attendu
             # s'il le faut (ui/external_autostart), ou AIODOS prêt (mes machines).
             from ui.comfy_choice import ensure_comfy_ready

@@ -79,6 +79,41 @@ def models(kind: str = "video", refresh: bool = False) -> list[dict]:
     return [m for m in found if kind is None or m.get("kind") == kind]
 
 
+#: Les modèles vidéo du catalogue d'AIODOS (relevé du 04/12/2026), montrés quand AIODOS
+#: n'est pas joignable (pas installé, fermé, accès à demander, trop ancien) : le menu des
+#: moteurs annonce ce qu'AIODOS apporte au lieu de n'offrir que MiniMax H3 (constat de
+#: Matthieu, 04/12/2026). Le bandeau du Studio dit quoi faire ; rien ne part tant
+#: qu'AIODOS n'est pas prêt (ready()).
+KNOWN = (
+    {"id": "minimax-h3", "label": "MiniMax H3", "rank": 1, "fps": 24,
+     "frames": {"base": 5, "step": 17, "max": 260, "default": 56},
+     "sizes": [{"width": 864, "height": 480}], "license": "MiniMax H3 Community License"},
+    {"id": "ltx-2.5", "label": "LTX-2.5", "rank": 2, "fps": 24,
+     "frames": {"base": 1, "step": 8, "max": 121, "default": 49},
+     "sizes": [{"width": 768, "height": 512}], "license": "LTX-2 Community License"},
+    {"id": "wan2.2-t2v-a14b", "label": "Wan 2.2 A14B", "rank": 3, "fps": 16,
+     "frames": {"base": 1, "step": 4, "max": 81, "default": 33},
+     "sizes": [{"width": 832, "height": 480}], "license": "Apache-2.0"},
+    {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "rank": 4, "fps": 24,
+     "frames": {"base": 1, "step": 4, "max": 121, "default": 49},
+     "sizes": [{"width": 1280, "height": 704}], "license": "Apache-2.0"},
+    {"id": "wan2.1-t2v-1.3b", "label": "Wan 2.1", "rank": 5, "fps": 16,
+     "frames": {"base": 1, "step": 4, "max": 161, "default": 33},
+     "sizes": [{"width": 832, "height": 480}], "license": "Apache-2.0"},
+)
+
+
+def catalog(kind: str = "video") -> list[dict]:
+    """Les modèles à montrer : ceux d'AIODOS s'il répond, sinon le catalogue connu (KNOWN),
+    marqués `"offline": True`."""
+    found = models(kind)
+    if found:
+        return found
+    if kind not in (None, "video"):
+        return []
+    return [dict(m, kind="video", offline=True) for m in KNOWN]
+
+
 def forget() -> None:
     with _lock:
         _cache.update(at=0.0, models=None)
@@ -87,7 +122,7 @@ def forget() -> None:
 def describe(key: str) -> dict | None:
     """Le modèle d'une clé « aiodos:<id> », s'il est connu (cache)."""
     mid = model_id(key)
-    return next((m for m in models(None) if m.get("id") == mid), None)
+    return next((m for m in catalog(None) if m.get("id") == mid), None)
 
 
 def engine_label(m: dict) -> str:
@@ -95,7 +130,9 @@ def engine_label(m: dict) -> str:
     manque (licence à accepter, modèle à télécharger)."""
     from core.i18n import translate as _t
     label = f"{m.get('label') or m.get('id')} · AIODOS  (0 $)"
-    if not m.get("license_accepted", True):
+    if m.get("offline"):
+        label += "  — " + _t("AIODOS pas encore prêt")
+    elif not m.get("license_accepted", True):
         label += "  — " + _t("licence à accepter dans AIODOS")
     elif not m.get("ready_here", True):
         label += "  — " + _t("à télécharger dans AIODOS")

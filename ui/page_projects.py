@@ -444,6 +444,11 @@ class PageProjects(QWidget):
             self._grid.addWidget(warn, 0, 0, 1, 3)
             row0 = 1
 
+        # Les cartes se rangent à gauche ; le message « aucun projet » se centre
+        # (il restait collé à gauche, constat de Matthieu 04/12/2026).
+        self._grid.setAlignment(
+            Qt.AlignmentFlag.AlignCenter if not page_items
+            else Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         if not page_items:
             empty = QLabel(translate(
                 "Aucun projet récent.\nCrée ton premier projet avec « ＋ Nouveau projet »."))

@@ -105,19 +105,65 @@ def studio_live_distributeur_aiodos():
     from core import aiodos_native as AN, studio_distribution as SD
     from api.aiodos_native import AiodosNativeWorker
     import ui.tab_t2v_live as T2VL
-    saved = AN.models
+    saved = AN.models, SD.gen_engines
     AN.models = lambda kind="video", refresh=False: [
         {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "kind": "video"}]
+    SD.gen_engines = lambda where: []      # gabarits de CE PC : test suivant
     try:
         keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
+        E = [("Seedance 2.0", "seedance-2.0"), ("ComfyUI", "comfy"), ("H3", "minimax-h3-local")]
+        assert [k for _, k in SD.engines_for(SD.COMFYUI, E)] == ["comfy"]
     finally:
-        AN.models = saved
+        AN.models, SD.gen_engines = saved
     assert keys == ["aiodos:wan2.2-ti2v-5b", "comfy"], keys
-    E = [("Seedance 2.0", "seedance-2.0"), ("ComfyUI", "comfy"), ("H3", "minimax-h3-local")]
-    assert [k for _, k in SD.engines_for(SD.COMFYUI, E)] == ["comfy"]
     assert [k for _, k in SD.engines_for("fal", E)] == ["seedance-2.0"]
     wk = T2VL._make_ext_worker("aiodos:wan2.2-ti2v-5b", {"prompt": "x"})
     assert isinstance(wk, AiodosNativeWorker), type(wk)
+
+
+@test
+def studio_live_moteurs_comfyui_et_bandeau_aiodos():
+    """Studio Live (04/12/2026, constat de Matthieu) : avec AIODOS ou ComfyUI, les
+    gabarits vidéo de génération (Wan 2.2, LTX…, « comfy_gen:… ») sont proposés après
+    le filtre des capacités et partent vers leur worker ; les modèles d'AIODOS restent
+    listés quand il ne répond pas ; le bandeau parle d'AIODOS (jamais de ComfyUI)."""
+    import types
+    from core import aiodos as AD, aiodos_native as AN, comfy_aiodos as CA
+    from core import comfy_gen as G, studio_distribution as SD
+    from api.comfy_gen import ComfyGenWorker
+    import ui.tab_t2v_live as T2VL
+    saved = (G.catalog, AN.models, CA.enabled, AD.status)
+    fake = [{"name": "video_wan2_2_14B_t2v", "title": "Wan 2.2 14B", "loads": 0, "negative": True},
+            {"name": "video_wan2_2_14B_i2v", "title": "Wan 2.2 14B", "loads": 1, "negative": True}]
+    G.catalog = lambda refresh=False: list(fake)
+    AN.models = lambda kind="video", refresh=False: []
+    try:
+        keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
+        assert keys[:5] == ["aiodos:" + m["id"] for m in AN.KNOWN], keys
+        assert keys[5:] == ["comfy", "comfy_gen:video_wan2_2_14B_t2v",
+                            "comfy_gen:video_wan2_2_14B_i2v"], keys
+        cls = next(v for v in vars(T2VL).values()
+                   if isinstance(v, type) and hasattr(v, "_engines_for_dist")
+                   and v.__module__ == T2VL.__name__)
+        got = [k for _, k in cls._engines_for_dist(None, SD.COMFYUI)]
+        assert "comfy_gen:video_wan2_2_14B_t2v" in got and "comfy" in got, got
+        assert cls._gen_is_text_only("comfy_gen:video_wan2_2_14B_t2v")
+        assert not cls._gen_is_text_only("comfy_gen:video_wan2_2_14B_i2v")
+        wk = T2VL._make_ext_worker("comfy_gen:video_wan2_2_14B_i2v", {"prompt": "x"})
+        assert isinstance(wk, ComfyGenWorker) and wk.params["comfy_template"] == "video_wan2_2_14B_i2v"
+        from ui.external_banner import ExternalBanner
+        CA.enabled = lambda: True
+        AD.status = lambda *a, **k: types.SimpleNamespace(state="not_installed", message="",
+                                                          features=(), scopes=())
+        b = ExternalBanner()
+        b.set_engine("comfy_gen:video_wan2_2_14B_t2v")
+        b._worker.wait(5000)
+        QApplication.processEvents()
+        assert "AIODOS n'est pas installé" in b._lbl.text() and "ComfyUI" not in b._lbl.text(), b._lbl.text()
+        assert b._action == "download", b._action
+        b.deleteLater()
+    finally:
+        G.catalog, AN.models, CA.enabled, AD.status = saved
 
 
 @test

@@ -218,7 +218,9 @@ def edition_cinema_only():
     # casting entier, ambiance 2 plans par page), fenêtres Éditer harmonisées, Raccord IA.
     # Version 2.7.4 (2026-12-03) : distributeurs AIODOS / ComfyUI dans le Studio IA, moteurs
     # filtrés par distributeur, modèles d'AIODOS (Wan, MiniMax H3) par engines:native.
-    assert VERSION.split("-")[0] == "2.7.4", f"version attendue 2.7.4[-suffixe], lue {VERSION}"
+    # Version 2.7.5 (2026-12-04) : gabarits vidéo ComfyUI (Wan 2.2, LTX, Hunyuan…) dans le
+    # Studio, modèles d'AIODOS listés hors ligne, bandeau AIODOS, page Projets vide centrée.
+    assert VERSION.split("-")[0] == "2.7.5", f"version attendue 2.7.5[-suffixe], lue {VERSION}"
     # ── UN SEUL numéro de version dans tout le produit ────────────────────────
     # Chaque endroit qui recopie le numéro à la main finit par diverger : la 2.0.0
     # est partie en build avec une charte d'utilisation estampillée 1.3.5, un .app
@@ -14404,6 +14406,194 @@ def aiodos_mes_machines():
 
 
 @test
+def comfy_gen_moteurs_et_bandeau_aiodos():
+    """Constat de Matthieu (04/12/2026) : (a) avec AIODOS ou ComfyUI, le Studio n'offrait
+    que MiniMax H3 — les gabarits vidéo de GÉNÉRATION de ComfyUI (Wan 2.2, Kandinsky,
+    LTX…) sont reconnus hors ligne, remplis (prompt, durée, taille, image de départ) et
+    listés, ceux à modèles manquants le disent ; les modèles d'AIODOS restent listés
+    quand AIODOS ne répond pas ; (b) le bandeau parlait de « ComfyUI Desktop » au lieu
+    d'AIODOS : chaque état d'AIODOS a son message et son geste, jamais ComfyUI ;
+    (c) 0 $ au journal ; (d) les deux Studios routent « comfy_gen:… »."""
+    import json
+    import shutil
+    import types
+    from core import comfy_gen as G, comfy_image as CI, comfy_workflow as WF
+    from core import aiodos as AD, aiodos_advice as ADV, aiodos_native as AN
+    from core import comfy_aiodos as CA, externals as EX, pricing as PR
+    from core import studio_distribution as SD
+    fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "comfy", "gen")
+    tmp = tempfile.mkdtemp(prefix="pandora_gen_")
+    tpl = os.path.join(tmp, "comfy_templates")
+    os.makedirs(tpl)
+    for n in ("video_wan2_2_14B_t2v", "video_kandinsky5_i2v", "ltxv_text_to_video"):
+        shutil.copyfile(os.path.join(fx, n + ".json"), os.path.join(tpl, n + ".json"))
+    # Écartés malgré leur forme : MiniMax H3 (entrée « comfy » à part), un LoRA.
+    shutil.copyfile(os.path.join(fx, "ltxv_text_to_video.json"),
+                    os.path.join(tpl, "video_minimax_h3_t2v.json"))
+    shutil.copyfile(os.path.join(fx, "ltxv_text_to_video.json"), os.path.join(tpl, "x_lora_t2v.json"))
+    oi_path = os.path.join(fx, "object_info_gen.json")
+    with open(oi_path, encoding="utf-8") as f:
+        OI = json.load(f)
+    saved = (CI.template_dir, CI.saved_object_info, CI._object_info_path, G._cache_path,
+             EX.comfy_models_dir, CA.enabled, AD.status, AN.models)
+    CI.template_dir = lambda: tpl
+    CI.saved_object_info = lambda: OI
+    CI._object_info_path = lambda: oi_path
+    G._cache_path = lambda: os.path.join(tmp, "cat.json")
+    EX.comfy_models_dir = lambda: os.path.join(tmp, "models")
+    G._memo.update(sig=None, entries=None)
+    try:
+        # ── 1. Catalogue hors ligne ─────────────────────────────────────────
+        cat = G.catalog()
+        names = [e["name"] for e in cat]
+        assert names == ["video_wan2_2_14B_t2v", "video_kandinsky5_i2v", "ltxv_text_to_video"], names
+        assert [e["loads"] for e in cat] == [0, 1, 0], cat
+        assert cat[0]["title"] == "Wan 2.2 14B" and G.mode_of(cat[1]) == "i2v"
+        assert os.path.isfile(os.path.join(tmp, "cat.json")), "catalogue gardé sur le disque"
+        G._memo.update(sig=None, entries=None)
+        assert [e["name"] for e in G.catalog()] == names, "relu depuis le fichier gardé"
+        # Modèles absents du dossier de ComfyUI : listés, et le libellé le dit.
+        assert G.missing_here("video_wan2_2_14B_t2v"), "Wan 2.2 14B déclare ses modèles"
+        lbl = G.engine_label(cat[0], "local")
+        assert "texte → vidéo" in lbl and "0 $" in lbl and "modèles à télécharger" in lbl, lbl
+        assert "modèles à télécharger" not in G.engine_label(cat[0], "aiodos")
+
+        # ── 2. Remplissage ─────────────────────────────────────────────────
+        def api_of(n):
+            return WF.to_api(WF.load(os.path.join(tpl, n + ".json")), OI)
+        api = api_of("video_wan2_2_14B_t2v")
+        r = G.prepare("video_wan2_2_14B_t2v", api, OI, "A LIGHTHOUSE AT DUSK", negative="blur",
+                      seed=42, resolution="480p", ratio="16:9", seconds=5)
+        assert (r["frames"], r["width"], r["height"]) == (81, 848, 480), r
+        assert any(n["inputs"].get("text") == "A LIGHTHOUSE AT DUSK" for n in api.values())
+        dur = [n for n in api.values() if "Duration" in str((n.get("_meta") or {}).get("title"))]
+        assert dur and dur[0]["inputs"]["value"] == 5.0, dur
+        lat = [n for n in api.values() if n["class_type"] == "EmptyHunyuanLatentVideo"]
+        assert lat[0]["inputs"]["width"] == 848 and lat[0]["inputs"]["height"] == 480, lat
+        r = G.prepare("video_wan2_2_14B_t2v", api_of("video_wan2_2_14B_t2v"), OI, "x", seconds=30)
+        assert r["frames"] == 81, "Wan 14B plafonné à 81 images"
+        api = api_of("ltxv_text_to_video")
+        r = G.prepare("ltxv_text_to_video", api, OI, "x", resolution="720p", ratio="9:16", seconds=3)
+        assert r["frames"] == 73 and (r["width"], r["height"]) == (704, 1280), r
+        assert (r["frames"] - 1) % 8 == 0, "LTX : 8k+1 images"
+        try:
+            G.prepare("video_kandinsky5_i2v", api_of("video_kandinsky5_i2v"), OI, "x")
+            raise AssertionError("i2v sans image : refus attendu")
+        except RuntimeError as e:
+            assert "image de départ" in str(e), e
+        api = api_of("video_kandinsky5_i2v")
+        G.prepare("video_kandinsky5_i2v", api, OI, "x", start_image="pandora/mood.png",
+                  resolution="480p", ratio="1:1")
+        assert any(n["class_type"] == "LoadImage" and n["inputs"]["image"] == "pandora/mood.png"
+                   for n in api.values()), "l'image de départ arrive au LoadImage"
+        wh = {str((n.get("_meta") or {}).get("title")): n["inputs"]["value"]
+              for n in api.values() if n["class_type"] == "PrimitiveInt"}
+        assert wh.get("Width") == 480 and wh.get("Height") == 480, wh
+
+        # ── 3. Listes de moteurs : ComfyUI, AIODOS (même hors ligne) ───────
+        E = [("Seedance 2.0", "seedance-2.0"), ("ComfyUI", "comfy")]
+        ck = [k for _, k in SD.engines_for(SD.COMFYUI, E)]
+        assert ck == ["comfy", "comfy_gen:video_wan2_2_14B_t2v", "comfy_gen:video_kandinsky5_i2v",
+                      "comfy_gen:ltxv_text_to_video"], ck
+        AN.models = lambda kind="video", refresh=False: []          # AIODOS ne répond pas
+        ai = SD.engines_for(SD.AIODOS, E)
+        keys = [k for _, k in ai]
+        assert keys[:5] == ["aiodos:" + m["id"] for m in AN.KNOWN], keys
+        assert {"aiodos:wan2.2-t2v-a14b", "aiodos:ltx-2.5"} <= set(keys), keys
+        assert "AIODOS pas encore prêt" in ai[0][0], ai[0]
+        assert keys[5] == "comfy" and keys[6].startswith("comfy_gen:"), keys
+        assert "mes machines" in ai[6][0], ai[6]
+        assert AN.resolution_option("aiodos:wan2.2-ti2v-5b")[1] == "704p"
+        assert SD.is_free_engine("comfy_gen:x") and SD.is_free_engine("aiodos:wan")
+
+        # ── 4. 0 $ au journal ───────────────────────────────────────────────
+        for k in ("comfy_gen:video_wan2_2_14B_t2v", "aiodos-wan2.1-t2v-1.3b", "aiodos:ltx-2.5"):
+            assert PR.canonical_engine(k) == "comfy", k
+            assert PR.price_per_second(k, "480p") == 0.0, k
+
+        # ── 5. Le bandeau : AIODOS, jamais ComfyUI ─────────────────────────
+        def S(state, **kw):
+            return types.SimpleNamespace(state=state, message=kw.get("message", ""),
+                                         features=kw.get("features", ()),
+                                         scopes=kw.get("scopes", ()))
+        CA.enabled = lambda: True
+        assert ADV.uses_aiodos("comfy") and ADV.uses_aiodos("comfy_gen:x")
+        assert ADV.uses_aiodos("aiodos:wan") and not ADV.uses_aiodos("seedance-2.0")
+        CA.enabled = lambda: False
+        assert not ADV.uses_aiodos("comfy") and ADV.uses_aiodos("aiodos:wan")
+        cases = {"not_installed": "download", "not_running": "launch", "apps_closed": "launch",
+                 "too_old": "update", "needs_access": "connect", "revoked": "connect",
+                 "pending": "open:applications"}
+        for state, act in cases.items():
+            text, got = ADV.advice("aiodos:wan2.1-t2v-1.3b", S(state))
+            assert got == act and "ComfyUI" not in text, (state, text, got)
+        assert "n'est pas installé" in ADV.advice("comfy", S("not_installed"))[0]
+        feats = ("jobs", "engines.native", "engines.comfyui")
+        assert ADV.advice("aiodos:x", S("ready", features=("jobs",)))[1] == "update"
+        assert ADV.advice("aiodos:x", S("ready", features=feats,
+                                       scopes=("engines:comfyui",)))[1] == "upgrade"
+        AN.models = lambda kind="video", refresh=False: [
+            {"id": "minimax-h3", "label": "MiniMax H3", "kind": "video", "license_accepted": False},
+            {"id": "wan2.1-t2v-1.3b", "label": "Wan 2.1", "kind": "video", "ready_here": False},
+            {"id": "ltx-2.5", "label": "LTX-2.5", "kind": "video"}]
+        ok = S("ready", features=feats, scopes=("engines:native", "engines:comfyui"))
+        assert ADV.advice("aiodos:minimax-h3", ok) == (
+            "La licence de MiniMax H3 est à accepter dans AIODOS.", "open:models:minimax-h3")
+        assert ADV.advice("aiodos:wan2.1-t2v-1.3b", ok)[1] == "open:models:wan2.1-t2v-1.3b"
+        assert ADV.advice("aiodos:ltx-2.5", ok) is None and ADV.advice("comfy", ok) is None
+        assert "Installer AIODOS" in ADV.button_text("download")
+
+        from ui.external_banner import ExternalBanner
+        AD.status = lambda *a, **k: S("not_installed")
+        b = ExternalBanner()
+        b.set_engine("aiodos:wan2.1-t2v-1.3b")
+        assert b._key == "aiodos", b._key
+        b._worker.wait(5000)
+        QApplication.processEvents()
+        assert not b.isHidden(), "le bandeau doit parler"
+        assert "AIODOS n'est pas installé" in b._lbl.text() and "ComfyUI" not in b._lbl.text(), b._lbl.text()
+        assert "Installer AIODOS" in b._btn.text() and b._action == "download", b._btn.text()
+        AD.status = lambda *a, **k: S("not_running")
+        CA.enabled = lambda: True
+        b.set_engine("comfy")                        # MiniMax H3 calculé par AIODOS
+        assert b._key == "aiodos"
+        b._worker.wait(5000)
+        QApplication.processEvents()
+        assert "AIODOS est installé mais ne tourne pas" in b._lbl.text(), b._lbl.text()
+        assert b._action == "launch" and "ComfyUI" not in b._lbl.text()
+        b.deleteLater()
+
+        # ── 6. Les deux Studios routent « comfy_gen:… » ─────────────────────
+        from api.comfy_gen import ComfyGenWorker
+        import ui.tab_t2v as T2V
+        import ui.tab_t2v_live as T2VL
+        for mod in (T2V, T2VL):
+            wk = mod._make_ext_worker("comfy_gen:video_wan2_2_14B_t2v",
+                                      {"prompt": "x", "image_path": __file__})
+            assert isinstance(wk, ComfyGenWorker), (mod.__name__, type(wk))
+            assert wk.params["comfy_template"] == "video_wan2_2_14B_t2v"
+            assert "image_path" not in wk.params, "un gabarit texte → vidéo ne prend pas d'image"
+            wk2 = mod._make_ext_worker("comfy_gen:video_kandinsky5_i2v",
+                                       {"prompt": "x", "image_path": __file__})
+            assert wk2.params.get("image_path") == __file__, "i2v : le mood part"
+            src = inspect.getsource(mod)
+            assert 'str(_model_key).startswith("comfy_gen:")' in src, mod.__name__
+            assert "sequence_engines(plain" in src and ") + gen" in src,                 "les gabarits de génération doivent passer le filtre des capacités"
+        # Le worker remplit le gabarit (ComfyUI de ce PC fermé : copie gardée).
+        wk = ComfyGenWorker({"model_key": "comfy_gen:video_wan2_2_14B_t2v", "prompt": "A BOAT",
+                             "prompt_is_final": True, "duration": 3, "resolution": "720p",
+                             "aspect_ratio": "16:9"})
+        api = wk._load_and_fill(None)
+        assert any(n["inputs"].get("text") == "A BOAT" for n in api.values()), "prompt écrit"
+        assert wk.params["duration"] == 3.06 and wk.params["resolution"] == "720p", wk.params
+    finally:
+        (CI.template_dir, CI.saved_object_info, CI._object_info_path, G._cache_path,
+         EX.comfy_models_dir, CA.enabled, AD.status, AN.models) = saved
+        G._memo.update(sig=None, entries=None)
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@test
 def aiodos_distributeur_et_modeles_natifs():
     """Distributeurs du Studio (demande Matthieu, 30/11/2026) : « dans Distributeur,
     AIODOS et ComfyUI plutôt que Local ; puis Wan, MiniMax… selon AIODOS ou ComfyUI ;
@@ -14425,6 +14615,9 @@ def aiodos_distributeur_et_modeles_natifs():
     # ── 1. Le distributeur filtre les moteurs ───────────────────────────────
     E = [("Seedance 2.0", "seedance-2.0"), ("Kling O3 Pro", "kling-o3-pro"),
          ("ComfyUI", "comfy"), ("H3 sd.cpp", "minimax-h3-local")]
+    # Les gabarits de génération de CE PC (04/12/2026) ont leur propre test.
+    saved_gen = SD.gen_engines
+    SD.gen_engines = lambda where: []
     assert SD.engines_for(SD.COMFYUI, E) == [("ComfyUI", "comfy")]
     fal = SD.engines_for("fal", E)
     assert [k for _, k in fal] == ["seedance-2.0", "kling-o3-pro"], fal
@@ -14442,6 +14635,7 @@ def aiodos_distributeur_et_modeles_natifs():
         ai = SD.engines_for(SD.AIODOS, E)
     finally:
         AN.models = saved_models
+        SD.gen_engines = saved_gen
     assert [k for _, k in ai] == ["aiodos:wan2.2-ti2v-5b", "aiodos:minimax-h3", "comfy"], ai
     assert "licence à accepter" in ai[1][0] and "0 $" in ai[0][0], ai
     assert SD.is_local(SD.AIODOS) and SD.is_local(SD.COMFYUI) and not SD.is_local("fal")

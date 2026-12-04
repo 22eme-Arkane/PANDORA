@@ -1,3 +1,18 @@
+## 2.7.5 · 2026-12-04
+
+**Tous les moteurs gratuits d'AIODOS et de ComfyUI dans le Studio IA.**
+
+- **Les gabarits vidéo de ComfyUI deviennent des moteurs** : Wan 2.2 (14B et 5B), LTX-2,
+  LTX-2.3, LTX-2.5, Hunyuan Video 1.5, Kandinsky 5… sont proposés avec les distributeurs
+  AIODOS et ComfyUI, en texte → vidéo et en image → vidéo (depuis le mood du plan). Durée et
+  taille suivent le plan. Un moteur dont les modèles manquent le dit et propose de les
+  télécharger.
+- **Les modèles d'AIODOS restent dans la liste** même quand AIODOS ne tourne pas encore.
+- **Le bandeau parle d'AIODOS** : l'installer, le lancer, donner l'accès, accepter une
+  licence, télécharger un modèle — et plus jamais de ComfyUI quand ce sont tes machines qui
+  calculent.
+- Le message « Aucun projet récent » est centré dans la page Projets.
+
 ## 2.7.4 · 2026-12-03
 
 **Des plans gratuits, calculés sur tes machines, par AIODOS.**

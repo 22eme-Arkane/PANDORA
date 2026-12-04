@@ -156,7 +156,9 @@ def canonical_engine(engine: str) -> str:
     # Gabarits ComfyUI nommés (« comfy:<image> », « comfy_edit:<vidéo> ») :
     # tous sur la ligne « comfy » = 0 $ — sinon ils tomberaient sur le tarif
     # par défaut d'un moteur inconnu (0,30 $/s) dans « Coût du projet ».
-    if e.startswith(("comfy:", "comfy_edit:")):
+    # Idem pour les gabarits de génération (« comfy_gen: », 04/12/2026) et les
+    # modèles d'AIODOS (« aiodos:<modèle> ») : calculés chez soi, 0 $.
+    if e.startswith(("comfy:", "comfy_edit:", "comfy_gen:", "aiodos:", "aiodos-")):
         return "comfy"
     for suf in _MODE_SUFFIXES:
         if e.lower().endswith(suf):

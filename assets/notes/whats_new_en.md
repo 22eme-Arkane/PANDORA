@@ -1,3 +1,16 @@
+## 2.7.5 · 2026-12-04
+
+**Every free engine of AIODOS and ComfyUI in the AI Studio.**
+
+- **ComfyUI's video templates become engines**: Wan 2.2 (14B and 5B), LTX-2, LTX-2.3,
+  LTX-2.5, Hunyuan Video 1.5, Kandinsky 5… are offered under the AIODOS and ComfyUI
+  distributors, in text → video and image → video (from the shot's mood). Duration and size
+  follow the shot. An engine whose models are missing says so and offers to download them.
+- **AIODOS's models stay listed** even when AIODOS is not running yet.
+- **The banner speaks of AIODOS**: install it, launch it, grant access, accept a licence,
+  download a model — and never of ComfyUI when your machines do the computing.
+- The "No recent project" message is centred on the Projects page.
+
 ## 2.7.4 · 2026-12-03
 
 **Free shots, computed on your own machines, through AIODOS.**
