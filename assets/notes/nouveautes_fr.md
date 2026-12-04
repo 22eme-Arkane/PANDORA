@@ -1,3 +1,12 @@
+## 2.7.6 · 2026-12-04
+
+- **Sous AIODOS, seulement ce qui peut partir** : les gabarits ComfyUI (MiniMax H3, Wan 2.2,
+  Kandinsky…) ne sont proposés sous AIODOS que si ComfyUI lui est accordé sur une de tes
+  machines (AIODOS → Réglages → Moteurs des applications) ; sinon ils échouaient au
+  lancement. Les modèles d'AIODOS restent toujours là, et tous les gabarits restent
+  disponibles avec le distributeur ComfyUI.
+- Plus de « Réessayer avec fal.ai · 0,00 $ » pour un moteur calculé sur tes machines.
+
 ## 2.7.5 · 2026-12-04
 
 **Tous les moteurs gratuits d'AIODOS et de ComfyUI dans le Studio IA.**

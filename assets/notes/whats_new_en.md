@@ -1,3 +1,11 @@
+## 2.7.6 · 2026-12-04
+
+- **Under AIODOS, only what can run**: the ComfyUI templates (MiniMax H3, Wan 2.2, Kandinsky…)
+  are listed under AIODOS only when ComfyUI is granted to AIODOS on one of your machines
+  (AIODOS → Settings → App engines); otherwise they failed at launch. AIODOS's own models
+  are always there, and every template stays available under the ComfyUI distributor.
+- No more "Try again with fal.ai · $0.00" for an engine computed on your own machines.
+
 ## 2.7.5 · 2026-12-04
 
 **Every free engine of AIODOS and ComfyUI in the AI Studio.**
