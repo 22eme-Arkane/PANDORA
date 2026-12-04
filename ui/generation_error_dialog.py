@@ -42,6 +42,14 @@ def alternatives(engine: str, resolution: str, seconds: float, audio: bool = Tru
     Runware…), et autre que celui qui vient d'échouer. [{id, name, cost}]"""
     from core import media_provider as mp
     from core.config import load_config
+    # Moteur calculé chez soi (gabarit ComfyUI, modèle d'AIODOS) : aucun distributeur
+    # payant ne le vend — « Réessayer avec fal.ai · 0,00 $ » était absurde (04/12/2026).
+    try:
+        from core.studio_distribution import is_free_engine
+        if is_free_engine(engine):
+            return []
+    except Exception:
+        pass
     try:
         from api import distrib_probe as dp
     except Exception:

@@ -14435,7 +14435,7 @@ def comfy_gen_moteurs_et_bandeau_aiodos():
     with open(oi_path, encoding="utf-8") as f:
         OI = json.load(f)
     saved = (CI.template_dir, CI.saved_object_info, CI._object_info_path, G._cache_path,
-             EX.comfy_models_dir, CA.enabled, AD.status, AN.models)
+             EX.comfy_models_dir, CA.enabled, AD.status, AN.models, SD.aiodos_comfy_ready)
     CI.template_dir = lambda: tpl
     CI.saved_object_info = lambda: OI
     CI._object_info_path = lambda: oi_path
@@ -14496,6 +14496,12 @@ def comfy_gen_moteurs_et_bandeau_aiodos():
         assert ck == ["comfy", "comfy_gen:video_wan2_2_14B_t2v", "comfy_gen:video_kandinsky5_i2v",
                       "comfy_gen:ltxv_text_to_video"], ck
         AN.models = lambda kind="video", refresh=False: []          # AIODOS ne répond pas
+        # Sans ComfyUI accordé à AIODOS, ses gabarits ne sont PAS proposés (ils
+        # échouaient au lancement, constat 04/12/2026) ; avec, ils le sont.
+        SD.aiodos_comfy_ready = lambda refresh=False: False
+        only = [k for _, k in SD.engines_for(SD.AIODOS, E)]
+        assert only == ["aiodos:" + m["id"] for m in AN.KNOWN], only
+        SD.aiodos_comfy_ready = lambda refresh=False: True
         ai = SD.engines_for(SD.AIODOS, E)
         keys = [k for _, k in ai]
         assert keys[:5] == ["aiodos:" + m["id"] for m in AN.KNOWN], keys
@@ -14505,6 +14511,10 @@ def comfy_gen_moteurs_et_bandeau_aiodos():
         assert "mes machines" in ai[6][0], ai[6]
         assert AN.resolution_option("aiodos:wan2.2-ti2v-5b")[1] == "704p"
         assert SD.is_free_engine("comfy_gen:x") and SD.is_free_engine("aiodos:wan")
+        # Pas de « Réessayer avec fal.ai · 0,00 $ » pour un moteur calculé chez soi.
+        from ui.generation_error_dialog import alternatives
+        for k in ("comfy_gen:video_kandinsky5_i2v", "aiodos:wan2.1-t2v-1.3b", "comfy"):
+            assert alternatives(k, "480p", 5) == [], k
 
         # ── 4. 0 $ au journal ───────────────────────────────────────────────
         for k in ("comfy_gen:video_wan2_2_14B_t2v", "aiodos-wan2.1-t2v-1.3b", "aiodos:ltx-2.5"):
@@ -14588,7 +14598,7 @@ def comfy_gen_moteurs_et_bandeau_aiodos():
         assert wk.params["duration"] == 3.06 and wk.params["resolution"] == "720p", wk.params
     finally:
         (CI.template_dir, CI.saved_object_info, CI._object_info_path, G._cache_path,
-         EX.comfy_models_dir, CA.enabled, AD.status, AN.models) = saved
+         EX.comfy_models_dir, CA.enabled, AD.status, AN.models, SD.aiodos_comfy_ready) = saved
         G._memo.update(sig=None, entries=None)
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -14616,8 +14626,9 @@ def aiodos_distributeur_et_modeles_natifs():
     E = [("Seedance 2.0", "seedance-2.0"), ("Kling O3 Pro", "kling-o3-pro"),
          ("ComfyUI", "comfy"), ("H3 sd.cpp", "minimax-h3-local")]
     # Les gabarits de génération de CE PC (04/12/2026) ont leur propre test.
-    saved_gen = SD.gen_engines
+    saved_gen = SD.gen_engines, SD.aiodos_comfy_ready
     SD.gen_engines = lambda where: []
+    SD.aiodos_comfy_ready = lambda refresh=False: True
     assert SD.engines_for(SD.COMFYUI, E) == [("ComfyUI", "comfy")]
     fal = SD.engines_for("fal", E)
     assert [k for _, k in fal] == ["seedance-2.0", "kling-o3-pro"], fal
@@ -14635,7 +14646,7 @@ def aiodos_distributeur_et_modeles_natifs():
         ai = SD.engines_for(SD.AIODOS, E)
     finally:
         AN.models = saved_models
-        SD.gen_engines = saved_gen
+        SD.gen_engines, SD.aiodos_comfy_ready = saved_gen
     assert [k for _, k in ai] == ["aiodos:wan2.2-ti2v-5b", "aiodos:minimax-h3", "comfy"], ai
     assert "licence à accepter" in ai[1][0] and "0 $" in ai[0][0], ai
     assert SD.is_local(SD.AIODOS) and SD.is_local(SD.COMFYUI) and not SD.is_local("fal")

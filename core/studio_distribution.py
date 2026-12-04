@@ -80,13 +80,44 @@ def engines_for(dist: str, engines: list) -> list:
     if dist == AIODOS:
         from core import aiodos_native as an
         found = [(an.engine_label(m), an.key_for(m["id"])) for m in an.catalog("video")]
-        found += [(COMFY_ON_AIODOS, "comfy")]
-        return found + gen_engines("aiodos")
+        # Les gabarits ComfyUI ne partent par AIODOS que si une machine permise a
+        # ComfyUI accordé à AIODOS : sinon ils échouaient au lancement (« Aucune
+        # machine permise n'a ComfyUI accordé à AIODOS », constat 04/12/2026).
+        if aiodos_comfy_ready():
+            found += [(COMFY_ON_AIODOS, "comfy")] + gen_engines("aiodos")
+        return found
     paid = [e for e in engines if e[1] not in LOCAL_ENGINES]
     if dist in mp.PROVIDERS and dist != "fal":
         sold = [e for e in paid if mp.provider_covers(dist, e[1])]
         return sold or paid
     return paid
+
+
+_COMFY_AIODOS = {"at": 0.0, "ok": False}
+_COMFY_AIODOS_S = 30.0
+
+
+def aiodos_comfy_ready(refresh: bool = False) -> bool:
+    """AIODOS peut-il calculer un gabarit ComfyUI ? Prêt, droit `engines:comfyui`, et un
+    ComfyUI accordé à AIODOS (ce PC, ou une de mes machines). Gardé 30 s ; jamais
+    d'exception (False au moindre doute)."""
+    import time
+    now = time.monotonic()
+    if not refresh and now - _COMFY_AIODOS["at"] < _COMFY_AIODOS_S:
+        return _COMFY_AIODOS["ok"]
+    ok = False
+    try:
+        from core import aiodos as _ad
+        if _ad.ready_for_comfy()[0]:
+            eng = _ad.client().engines().by_id.get("comfyui")
+            if eng is not None:
+                counts = [v for v in (eng.machines or {}).values()
+                          if isinstance(v, int) and not isinstance(v, bool)]
+                ok = bool(eng.enabled or any(c > 0 for c in counts))
+    except Exception:
+        ok = False
+    _COMFY_AIODOS.update(at=now, ok=ok)
+    return ok
 
 
 def gen_engines(where: str) -> list:

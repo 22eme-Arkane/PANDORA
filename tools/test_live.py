@@ -105,16 +105,17 @@ def studio_live_distributeur_aiodos():
     from core import aiodos_native as AN, studio_distribution as SD
     from api.aiodos_native import AiodosNativeWorker
     import ui.tab_t2v_live as T2VL
-    saved = AN.models, SD.gen_engines
+    saved = AN.models, SD.gen_engines, SD.aiodos_comfy_ready
     AN.models = lambda kind="video", refresh=False: [
         {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "kind": "video"}]
     SD.gen_engines = lambda where: []      # gabarits de CE PC : test suivant
+    SD.aiodos_comfy_ready = lambda refresh=False: True
     try:
         keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
         E = [("Seedance 2.0", "seedance-2.0"), ("ComfyUI", "comfy"), ("H3", "minimax-h3-local")]
         assert [k for _, k in SD.engines_for(SD.COMFYUI, E)] == ["comfy"]
     finally:
-        AN.models, SD.gen_engines = saved
+        AN.models, SD.gen_engines, SD.aiodos_comfy_ready = saved
     assert keys == ["aiodos:wan2.2-ti2v-5b", "comfy"], keys
     assert [k for _, k in SD.engines_for("fal", E)] == ["seedance-2.0"]
     wk = T2VL._make_ext_worker("aiodos:wan2.2-ti2v-5b", {"prompt": "x"})
@@ -132,12 +133,17 @@ def studio_live_moteurs_comfyui_et_bandeau_aiodos():
     from core import comfy_gen as G, studio_distribution as SD
     from api.comfy_gen import ComfyGenWorker
     import ui.tab_t2v_live as T2VL
-    saved = (G.catalog, AN.models, CA.enabled, AD.status)
+    saved = (G.catalog, AN.models, CA.enabled, AD.status, SD.aiodos_comfy_ready)
     fake = [{"name": "video_wan2_2_14B_t2v", "title": "Wan 2.2 14B", "loads": 0, "negative": True},
             {"name": "video_wan2_2_14B_i2v", "title": "Wan 2.2 14B", "loads": 1, "negative": True}]
     G.catalog = lambda refresh=False: list(fake)
     AN.models = lambda kind="video", refresh=False: []
     try:
+        # Aucun ComfyUI accordé à AIODOS : ses modèles seulement (04/12/2026).
+        SD.aiodos_comfy_ready = lambda refresh=False: False
+        keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
+        assert keys == ["aiodos:" + m["id"] for m in AN.KNOWN], keys
+        SD.aiodos_comfy_ready = lambda refresh=False: True
         keys = [k for _, k in SD.engines_for(SD.AIODOS, [("ComfyUI", "comfy")])]
         assert keys[:5] == ["aiodos:" + m["id"] for m in AN.KNOWN], keys
         assert keys[5:] == ["comfy", "comfy_gen:video_wan2_2_14B_t2v",
@@ -163,7 +169,7 @@ def studio_live_moteurs_comfyui_et_bandeau_aiodos():
         assert b._action == "download", b._action
         b.deleteLater()
     finally:
-        G.catalog, AN.models, CA.enabled, AD.status = saved
+        G.catalog, AN.models, CA.enabled, AD.status, SD.aiodos_comfy_ready = saved
 
 
 @test
