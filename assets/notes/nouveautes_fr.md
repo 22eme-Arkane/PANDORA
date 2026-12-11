@@ -9,6 +9,10 @@
 - Le menu **Distributeur** du Studio garde toujours le même ordre (fal, BytePlus, Runware,
   PiAPI, AIODOS, ComfyUI) : il se réordonnait à chaque choix. La priorité de bascule reste
   indiquée sous le menu.
+- **Coller un texte venu d'ailleurs** (bloc de code d'un chat, page web) dans le scénario
+  ou le conducteur : il revient à la ligne au bord de la page au lieu de partir vers la
+  droite. Pour un texte déjà collé, « Retirer le fond » le répare aussi.
+- Page Projets sans aucun projet : plus de titre « PROJETS RÉCENTS » resté seul à gauche.
 
 ## 2.7.6 · 2026-12-04
 

@@ -316,6 +316,12 @@ class PageProjects(QWidget):
         _cap_lay.setContentsMargins(0, 0, 0, 0)
         _cap_lay.addWidget(self._recents_lbl)
         _cap_lay.addStretch(1)
+        # Masqué quand il n'y a aucun projet (il restait seul, collé à gauche
+        # au-dessus du message centré, constat Matthieu 11/12/2026) ; sa place
+        # est gardée pour que rien ne saute.
+        _sp = self._recents_lbl.sizePolicy()
+        _sp.setRetainSizeWhenHidden(True)
+        self._recents_lbl.setSizePolicy(_sp)
         _cv.addWidget(_cap_wrap, 0, Qt.AlignmentFlag.AlignHCenter)
 
         # Flèches de pagination dans des porte-widgets à HAUTEUR FIXE : masquer un
@@ -449,6 +455,7 @@ class PageProjects(QWidget):
         self._grid.setAlignment(
             Qt.AlignmentFlag.AlignCenter if not page_items
             else Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self._recents_lbl.setVisible(bool(page_items))
         if not page_items:
             empty = QLabel(translate(
                 "Aucun projet récent.\nCrée ton premier projet avec « ＋ Nouveau projet »."))

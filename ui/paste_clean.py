@@ -8,6 +8,11 @@ illisibles sur le fond sombre.
 - `install()` (main.py, avant le premier widget) : tout collage dans un QTextEdit
   passe par `clean_html` — fonds et couleurs de texte retirés, le reste gardé
   (gras, italique, souligné, police, titres, listes).
+- Texte PRÉFORMATÉ (bloc de code d'un chat, <pre>, white-space: pre / nowrap) :
+  il interdisait le retour à la ligne, chaque ligne partait à l'infini vers la
+  droite et la vue se décalait (constat Matthieu 11/12/2026, conducteur Live).
+  `clean_html` le rend sécable en gardant ses retours à la ligne ; « Retirer le
+  fond » rend aussi sécable un texte déjà collé.
 - `strip_colors(edit)` : le bouton « Retirer le fond » des outils de texte, si un
   texte déjà collé garde ses couleurs (sélection, sinon tout le document).
 """
@@ -25,9 +30,23 @@ _STYLE_COLORS = re.compile(r"(?i)(?<![-\w])(?:background(?:-color)?|color)\s*:\s
 _ATTR_COLORS = re.compile(r"(?i)\s(?:bgcolor|color)\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)")
 
 
+#: white-space: pre / nowrap (pas pre-wrap ni pre-line, qui se coupent déjà).
+_NO_WRAP = re.compile(r"(?i)(?<![-\w])white-space\s*:\s*(?:pre|nowrap)(?![-\w])\s*;?")
+#: Un bloc <pre>…</pre> entier.
+_PRE = re.compile(r"(?is)<pre\b([^>]*)>(.*?)</pre\s*>")
+
+
+def _unpre(m: re.Match) -> str:
+    inner = m.group(2).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+    return f"<div{m.group(1)}>{inner.replace('  ', ' &nbsp;')}</div>"
+
+
 def clean_html(html: str) -> str:
-    """Le HTML collé sans aucun fond ni couleur de texte."""
-    return _ATTR_COLORS.sub("", _STYLE_COLORS.sub("", html or ""))
+    """Le HTML collé sans aucun fond ni couleur de texte, et sécable : un texte
+    préformaté garde ses retours à la ligne mais revient à la ligne au bord."""
+    out = _ATTR_COLORS.sub("", _STYLE_COLORS.sub("", html or ""))
+    out = _NO_WRAP.sub("white-space:pre-wrap;", out)
+    return _PRE.sub(_unpre, out)
 
 
 _orig_insert = None
@@ -69,8 +88,9 @@ def strip_colors(edit: QTextEdit) -> None:
         block = doc.findBlock(start)
         while block.isValid() and block.position() <= end:
             bfmt = block.blockFormat()
-            if bfmt.background().style().value:
+            if bfmt.background().style().value or bfmt.nonBreakableLines():
                 bfmt.clearBackground()
+                bfmt.setNonBreakableLines(False)     # texte préformaté → sécable
                 c = QTextCursor(block)
                 c.setBlockFormat(bfmt)
             it = block.begin()

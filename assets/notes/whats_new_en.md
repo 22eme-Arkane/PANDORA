@@ -8,6 +8,10 @@
 - The Studio's **Distributor** menu now keeps a fixed order (fal, BytePlus, Runware, PiAPI,
   AIODOS, ComfyUI): it used to reorder itself at every choice. The fallback priority is
   still shown under the menu.
+- **Pasting text from elsewhere** (a chat code block, a web page) into the screenplay or the
+  run sheet: it now wraps at the edge of the page instead of running off to the right. For
+  text already pasted, "Remove background" fixes it too.
+- Projects page with no project: no more "RECENT PROJECTS" title left alone on the left.
 
 ## 2.7.6 · 2026-12-04
 

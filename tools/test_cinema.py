@@ -16301,6 +16301,38 @@ def dictee_orakle_dans_les_champs_27_10_2026():
 
 
 @test
+def page_projets_vide_sans_titre_a_gauche_11_12_2026():
+    """Constat Matthieu (11/12/2026) : sans aucun projet, la page Projets gardait
+    « PROJETS RÉCENTS » collé à gauche au-dessus du message centré. Attendu : le
+    titre masqué (place gardée) et le message centré ; titre revenu avec un projet."""
+    import core.project as project_api
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QApplication, QLabel
+    from ui.page_projects import PageProjects
+    saved = project_api.list_all
+    try:
+        project_api.list_all = lambda *a, **k: []
+        pp = PageProjects({}, mode="cinema")
+        pp.resize(1600, 900)
+        pp.show()
+        QApplication.processEvents()
+        assert not pp._recents_lbl.isVisible(), "titre masqué sans projet"
+        assert pp._recents_lbl.sizePolicy().retainSizeWhenHidden(), "place gardée"
+        empty = [l for l in pp._grid_container.findChildren(QLabel)
+                 if "Aucun projet" in l.text() or "No recent" in l.text()]
+        assert empty and empty[-1].alignment() & Qt.AlignmentFlag.AlignHCenter
+        project_api.list_all = lambda *a, **k: [
+            {"name": "Essai", "_path": "C:/essai_inexistant", "mode": "cinema"}]
+        pp.refresh()
+        QApplication.processEvents()
+        assert pp._recents_lbl.isVisible(), "titre revenu avec un projet"
+        pp.hide()
+        pp.deleteLater()
+    finally:
+        project_api.list_all = saved
+
+
+@test
 def retours_essai_soir_27_10_2026():
     """Retours de Matthieu après essai (27/10/2026, soir) : collage sans fond blanc
     + bouton « Retirer le fond » ; texte dicté à la couleur du thème ; menu
@@ -16325,6 +16357,30 @@ def retours_essai_soir_27_10_2026():
     te.setHtml('<p style="background-color:#ffffff;color:#000000">Texte</p>')
     PC.strip_colors(te)
     assert "background-color" not in te.toHtml() and "color:#000000" not in te.toHtml()
+    # Texte préformaté (bloc de code d'un chat, <pre>, white-space: pre / nowrap) :
+    # il interdisait le retour à la ligne, la ligne partait vers la droite (constat
+    # Matthieu 11/12/2026, conducteur Live). Collé, il redevient sécable et garde
+    # ses retours à la ligne ; « Retirer le fond » répare un texte déjà collé.
+    long = "The skin slowly turns into petals that unfold, the face blooming " * 6
+    for pre in (f"<pre>=== TITRE ===\n{long}\nNegative: blurry</pre>",
+                f'<div style="white-space: pre;">{long}</div>',
+                f'<p style="white-space:nowrap">{long}</p>'):
+        te = QTextEdit()
+        te.resize(500, 300)
+        md = QMimeData()
+        md.setHtml(pre)
+        te.insertFromMimeData(md)
+        b = te.document().begin()
+        while b.isValid():
+            assert not b.blockFormat().nonBreakableLines(), pre[:30]
+            b = b.next()
+    assert PC.clean_html("<pre>a\nb</pre>").count("<br>") == 1, "retours à la ligne gardés"
+    assert "pre-wrap" in PC.clean_html('<p style="white-space:pre-wrap">x</p>'), "pre-wrap intact"
+    te = QTextEdit()
+    te.setHtml(f"<pre>{long}</pre>")
+    assert te.document().begin().blockFormat().nonBreakableLines(), "fixture : insécable"
+    PC.strip_colors(te)
+    assert not te.document().begin().blockFormat().nonBreakableLines(), "« Retirer le fond »"
     import ui.page_scenario as PSC
     import ui.page_scenario_live as PSL
     for mod in (PSC, PSL):

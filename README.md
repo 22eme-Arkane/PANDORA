@@ -95,6 +95,8 @@ All versions: [Releases](../../releases)
   decoding).
 - The Studio's **Distributor** menu now keeps a fixed order: it used to reorder itself at
   every choice. The fallback priority is still shown under the menu.
+- **Pasting text from elsewhere** (a chat code block, a web page) into the screenplay or the
+  run sheet now wraps at the edge of the page instead of running off to the right.
 
 ---
 
