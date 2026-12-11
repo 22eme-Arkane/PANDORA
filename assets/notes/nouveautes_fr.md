@@ -2,6 +2,8 @@
 
 - **MAGI-2 (Sand AI)** dans le Studio IA des deux éditions : vidéo avec son, de 4 à 30 s,
   du texte ou d'une image, avec image de fin possible (environ 0,10 $/s via fal.ai).
+  Il reçoit aussi jusqu'à 10 images de référence (casting, décor, style, inspiration)
+  quand le plan n'a pas d'image de départ.
 - **Une longue vidéo AIODOS n'a plus l'air bloquée** : pendant le calcul, PANDORA affiche
   le temps écoulé, et avec AIODOS 1.0.2 l'avancement réel (« pas 17 sur 20 », temps
   restant, puis décodage). Une vidéo Wan 2.2 en 720p peut demander plus d'une demi-heure

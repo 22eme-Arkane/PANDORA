@@ -45,7 +45,7 @@ ENGINE_CAPS = {
     "wan-3.0":               {"i2v": True,  "end_frame": True,  "refs": "none"},
     # MAGI-2 (Sand AI, fal 2026-11-30) : première / dernière image ; ses images de
     # référence (reference-to-video) ne partent pas encore du Studio.
-    "magi-2":                {"i2v": True,  "end_frame": True,  "refs": "none"},
+    "magi-2":                {"i2v": True,  "end_frame": True,  "refs": "full"},
     "gemini-omni-flash-1.1": {"i2v": True,  "end_frame": True,  "refs": "none"},
     "grok-video-1.5":        {"i2v": True,  "end_frame": False, "refs": "none"},
     # MiniMax H3 / Hailuo 3.0 sur fal (13/09/2026) : image de départ ET de fin

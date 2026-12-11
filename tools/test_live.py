@@ -7604,7 +7604,8 @@ def studio_live_magi2():
     import api.video_engines as ve
     import ui.tab_t2v_live as _T
     assert "magi-2" in [k for _, k in _T._ENGINES]
-    assert "magi-2" in _T._ENGINE_RESOLUTIONS and "magi-2" in _T._TEXT_FALLBACK_ENGINES
+    assert "magi-2" in _T._ENGINE_RESOLUTIONS and "magi-2" not in _T._TEXT_FALLBACK_ENGINES
+    assert "magi-2" in _T._REF_IMAGE_ENGINES, "références envoyées à MAGI-2 (11/12/2026)"
     assert _T._ENGINE_MAX_DURATION["magi-2"] == 30
     assert isinstance(_T._make_ext_worker("magi-2", {"prompt": "x", "duration": 5}), ve.Magi2Worker)
     _M = importlib.import_module("ui.tab_video_engines_live")

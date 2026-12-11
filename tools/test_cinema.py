@@ -14859,6 +14859,37 @@ def magi2_moteur_et_attente_aiodos_lisible():
         assert not fails and ep == "sand-ai/magi-2/image-to-video", (fails, ep)
         assert args["image_url"] == "https://cdn/a.png" and args["end_image_url"] == "https://cdn/b.png"
         assert "start_image_url" not in args and "resolution" not in args, args
+        # Références (constat Matthieu 11/12/2026 : « il n'accepte pas les images de
+        # référence ») : sans image de départ, les images du plan partent vers
+        # reference-to-video, rôles annoncés dans le prompt ; avec une image de
+        # départ, l'image→vidéo garde la main (l'endpoint réf n'a pas d'image_url).
+        refs = []
+        for name in ("casting.png", "decor.png", "style.png"):
+            p = os.path.join(tmp, name)
+            open(p, "wb").write(b"\x89PNG")
+            refs.append(p)
+        roles = ["character", "decor", "style"]
+        wk = M({"prompt": "She smiles", "prompt_is_final": True, "duration": 5,
+                "ref_images": refs, "ref_image_roles": roles})
+        wk.failed.connect(fails.append)
+        out.clear()
+        wk.finished.connect(out.append)
+        wk._real("cle-de-test")
+        ep, args = sent[-1]
+        assert not fails and ep == "sand-ai/magi-2/reference-to-video", (fails, ep)
+        assert args["reference_image_urls"] == ["https://cdn/casting.png", "https://cdn/decor.png",
+                                                "https://cdn/style.png"], args
+        assert args["prompt"].startswith("She smiles Reference images: image 1 shows the "
+                                         "characters; image 2 shows the location"), args["prompt"]
+        assert "image_url" not in args and out[-1]["model"] == "magi-2-ref"
+        assert out[-1]["ref_images_sent"] == 3
+        wk = M({"prompt": "go", "prompt_is_final": True, "mode": "i2v",
+                "image_url": "https://cdn/a.png", "ref_images": refs, "ref_image_roles": roles})
+        wk.failed.connect(fails.append)
+        wk._real("cle-de-test")
+        ep, args = sent[-1]
+        assert ep == "sand-ai/magi-2/image-to-video" and "reference_image_urls" not in args
+        assert engine_caps.ENGINE_CAPS["magi-2"]["refs"] == "full"
     finally:
         if saved[0] is None:
             sys.modules.pop("fal_client", None)
@@ -14871,7 +14902,8 @@ def magi2_moteur_et_attente_aiodos_lisible():
     import ui.tab_t2v as _T, ui.tab_t2v_live as _TL
     for mod in (_T, _TL):
         assert "magi-2" in [k for _, k in mod._ENGINES], mod.__name__
-        assert "magi-2" in mod._ENGINE_RESOLUTIONS and "magi-2" in mod._TEXT_FALLBACK_ENGINES
+        assert "magi-2" in mod._ENGINE_RESOLUTIONS and "magi-2" not in mod._TEXT_FALLBACK_ENGINES
+        assert "magi-2" in mod._REF_IMAGE_ENGINES, "le Studio lui envoie les références"
         assert mod._ENGINE_MAX_DURATION["magi-2"] == 30
         assert isinstance(mod._make_ext_worker("magi-2", {"prompt": "x"}), M)
     for modname in ("ui.tab_video_engines", "ui.tab_video_engines_live"):

@@ -68,6 +68,9 @@ _ENGINES = [
 ]
 
 _SEEDANCE_ENGINES    = {"seedance-2.0", "seedance-2.0-fast", "seedance-2.5"}
+# Autres moteurs qui REÇOIVENT les images de référence du Studio (casting, décor,
+# style, inspiration) : MAGI-2 par son endpoint reference-to-video (11/12/2026).
+_REF_IMAGE_ENGINES   = {"magi-2"}
 # Résolution imposée par l'endpoint (une seule valeur). Veo et Sora en sont
 # SORTIS le 24/09/2026 : fal les propose en 720p → 4K, facturés à la seconde.
 _FIXED_RES_ENGINES   = {"kling-v3-pro", "kling-o3-4k", "kling-o3-pro", "kling-o3-standard", "sora-2"}
@@ -80,7 +83,7 @@ _TEXT_FALLBACK_ENGINES = {"kling-v3-pro", "kling-o3-4k", "veo-3.1", "sora-2",
                           # d'images de référence (image de départ/fin seulement).
                           "kling-o3-pro", "kling-o3-standard", "veo-3.1-fast",
                           "veo-3.1-lite", "sora-2-pro", "wan-3.0", "ltx-2.3",
-                          "gemini-omni-flash-1.1", "grok-video-1.5", "magi-2",
+                          "gemini-omni-flash-1.1", "grok-video-1.5",
                           # Flux 3 : aucun mécanisme de références visuelles →
                           # les fiches sont DÉCRITES en texte, jamais perdues.
                           "flux-3", "flux-3-draft",
@@ -5495,6 +5498,7 @@ class TabT2V(QScrollArea):
 
         # Build composite reference mosaics — Seedance only
         _is_seedance = self._get_model() in _SEEDANCE_ENGINES
+        _sends_refs = _is_seedance or self._get_model() in _REF_IMAGE_ENGINES
         from core.context import get_data_root as _get_data_root
         _ref_dir = os.path.join(_get_data_root(), "seedance_refs")
         _no_ref_global = getattr(self, "_no_ref_global_cb", None) and self._no_ref_global_cb.isChecked()
@@ -5505,11 +5509,11 @@ class TabT2V(QScrollArea):
         # avant de payer en disant pourquoi (parité Cinéma, 2026-10-04).
         _imgs_blocked = bool(getattr(self, "_distrib_images", None)
                              and self._distrib_images.get("ok") is False)
-        if not _is_seedance or _no_ref_global or _imgs_blocked:
+        if not _sends_refs or _no_ref_global or _imgs_blocked:
             ref_images, ref_image_roles = [], []
         else:
             ref_images, ref_image_roles = self._casting.get_ref_mosaics(output_dir=_ref_dir)
-        if (_is_seedance and not _imgs_blocked and hasattr(self, "_style_ref_path")
+        if (_sends_refs and not _imgs_blocked and hasattr(self, "_style_ref_path")
                 and self._style_ref_path and os.path.isfile(self._style_ref_path)):
             ref_images = ref_images + [self._style_ref_path]
             ref_image_roles = ref_image_roles + ["style"]
@@ -5524,7 +5528,7 @@ class TabT2V(QScrollArea):
         # Images de RÉFÉRENCE (inspiration) du plan → rôle « reference » : Seedance
         # s'en inspire (ambiance / composition / design) SANS les copier. Max 3,
         # Seedance uniquement ; silencieux si le plan n'en a pas.
-        if _is_seedance and self._active_shot and not _imgs_blocked:
+        if _sends_refs and self._active_shot and not _imgs_blocked:
             for _rp in (self._active_shot.get("reference_images") or [])[:3]:
                 if _rp and os.path.isfile(_rp):
                     ref_images = ref_images + [_rp]

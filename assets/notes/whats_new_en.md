@@ -2,6 +2,8 @@
 
 - **MAGI-2 (Sand AI)** in the AI Studio of both editions: video with sound, 4 to 30 s,
   from text or an image, with an optional end frame (about $0.10/s via fal.ai).
+  It also takes up to 10 reference images (cast, set, style, inspiration) when the shot
+  has no start image.
 - **A long AIODOS video no longer looks stuck**: while it computes, PANDORA shows the time
   elapsed, and with AIODOS 1.0.2 the real progress ("step 17 of 20", time left, then
   decoding). A 720p Wan 2.2 video can take more than half an hour on a laptop.

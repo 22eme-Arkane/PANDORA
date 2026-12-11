@@ -1518,6 +1518,22 @@ def _extract_video_url(result) -> str:
     return result.get("url", "") or result.get("video_url", "")
 
 
+_REF_ROLE_EN = {
+    "character": "the characters", "decor": "the location", "style": "the visual style",
+    "accessory": "the props", "vehicle": "the vehicles",
+    "mood": "the intended framing and look",
+    "reference": "inspiration for mood and design, not to be copied",
+}
+
+
+def _ref_roles_note(roles: list) -> str:
+    """Phrase anglaise qui dit au moteur ce que montre chaque image de référence
+    (dans l'ordre d'envoi) ; '' quand aucun rôle n'est connu."""
+    bits = [f"image {i} shows {_REF_ROLE_EN[r]}" for i, r in enumerate(roles, start=1)
+            if r in _REF_ROLE_EN]
+    return ("Reference images: " + "; ".join(bits) + ".") if bits else ""
+
+
 class _SimpleFalVideoWorker(_CancellableWorker):
     """Base générique pour les moteurs vidéo fal.ai « standards » (T2V + I2V option).
 
@@ -1534,6 +1550,11 @@ class _SimpleFalVideoWorker(_CancellableWorker):
 
     ENDPOINT_T2V    = ""
     ENDPOINT_I2V    = ""      # "" → moteur text-to-video uniquement
+    # Images de référence (casting, décor, style) envoyées TELLES QUELLES à un endpoint
+    # reference-to-video, quand le plan n'a pas d'image de départ ("" = pas de mode réf).
+    ENDPOINT_REF    = ""
+    REF_FIELD       = "reference_image_urls"
+    REF_MAX         = 0       # nombre d'images accepté par l'endpoint
     MODEL           = "video"
     PRICE_PER_S     = 0.0     # $/s estimé (0 → utilise FLAT_PRICE)
     PRICE_BY_RES    = {}      # {résolution: $/s} quand le tarif dépend de la résolution
@@ -1628,6 +1649,21 @@ class _SimpleFalVideoWorker(_CancellableWorker):
                 mode = "t2v"
             endpoint = self.ENDPOINT_I2V if (mode == "i2v" and self.ENDPOINT_I2V) else self.ENDPOINT_T2V
 
+            # Mode références : sans image de départ, les images de référence du plan
+            # partent elles-mêmes (plus de simple préfixe de style déduit de l'une d'elles).
+            ref_paths = [p for p in self.params.get("ref_images", []) if p and os.path.isfile(p)]
+            ref_roles = list(self.params.get("ref_image_roles", []) or [])
+            ref_urls: list[str] = []
+            if mode != "i2v" and self.ENDPOINT_REF and ref_paths:
+                pairs = list(zip(ref_paths, ref_roles + [""] * len(ref_paths)))[:self.REF_MAX or None]
+                kept_roles = []
+                for i, (path, role) in enumerate(pairs):
+                    self.progress.emit(6 + i, f"Upload {role or 'réf'} : {os.path.basename(path)}…")
+                    ref_urls.append(_fal_upload(fal_client, path))
+                    kept_roles.append(role)
+                ref_roles = kept_roles
+                mode, endpoint = "ref", self.ENDPOINT_REF
+
             try:
                 dur = int(round(float(self.params.get("duration", self.DEFAULT_DUR) or self.DEFAULT_DUR)))
             except (TypeError, ValueError):
@@ -1636,11 +1672,18 @@ class _SimpleFalVideoWorker(_CancellableWorker):
 
             prompt_raw = self.params.get("prompt", "")
             prompt_en  = engine_prompt(self.params)   # prompt FINAL respecté
-            style_kw   = _style_prefix_from_refs(self.params)
-            if style_kw:
-                prompt_en = f"{style_kw}, {prompt_en}" if prompt_en else style_kw
+            if mode == "ref":
+                note = _ref_roles_note(ref_roles)
+                if note:
+                    prompt_en = f"{prompt_en} {note}".strip()
+            else:
+                style_kw = _style_prefix_from_refs(self.params)
+                if style_kw:
+                    prompt_en = f"{style_kw}, {prompt_en}" if prompt_en else style_kw
 
             args: dict = {"prompt": prompt_en}
+            if ref_urls:
+                args[self.REF_FIELD] = ref_urls
             res = (self.params.get("resolution", "720p") or "720p").split()[0]
             if self.SEND_RESOLUTION:
                 # Hook : un moteur peut renommer la résolution (« 768p » PANDORA
@@ -1693,6 +1736,8 @@ class _SimpleFalVideoWorker(_CancellableWorker):
                     "resolution":   self.params.get("resolution", "720p"),
                     "model":        f"{self.MODEL}-{mode}",
                     "credits_used": cost,
+                    "ref_images_sent":      len(ref_urls),
+                    "ref_images_attempted": len(ref_paths),
                 })
 
         except Exception as e:
@@ -1809,10 +1854,15 @@ class Magi2Worker(_SimpleFalVideoWorker):
     d'un bloc, audio synchronisé, 0,10 $/s (tarif fal relu le 10/12/2026). Contrat relevé
     sur le schéma OpenAPI de fal : image de départ `image_url`, `end_image_url`,
     `generate_audio`, `aspect_ratio` (21:9 … 9:16), `seed` ; bornes 4-30 s lues dans le
-    rejet 422 de fal. Aucun champ `resolution` (sortie 1080p) ; la référence-vidéo et
-    l'audio de référence (reference-to-video) ne partent pas encore du Studio."""
+    rejet 422 de fal. Aucun champ `resolution` (sortie 1080p).
+    Références (constat Matthieu 11/12/2026, « il n'accepte pas les images de
+    référence ») : `reference-to-video` (même tarif) prend jusqu'à 10 images
+    (`reference_image_urls`) ; sans image de départ, celles du plan y partent. Les
+    vidéos et l'audio de référence du même endpoint ne partent pas encore du Studio."""
     ENDPOINT_T2V    = "sand-ai/magi-2/text-to-video"
     ENDPOINT_I2V    = "sand-ai/magi-2/image-to-video"
+    ENDPOINT_REF    = "sand-ai/magi-2/reference-to-video"
+    REF_MAX         = 10
     MODEL           = "magi-2"
     PRICE_PER_S     = 0.10
     AUDIO           = True
