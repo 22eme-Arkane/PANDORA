@@ -16365,6 +16365,46 @@ def page_projets_vide_sans_titre_a_gauche_11_12_2026():
 
 
 @test
+def messages_centres_sur_pandora_11_12_2026():
+    """Constat Matthieu (11/12/2026) : « le message disant que la vidéo a été générée
+    s'affiche tout en haut à gauche au lieu d'être centré » (onglet du Studio caché
+    quand la génération se termine). Attendu : toute QMessageBox, recentrée à son
+    affichage sur la fenêtre de PANDORA — parent caché ou absent —, filtre posé par
+    main.py et module embarqué dans le build."""
+    from PyQt6.QtWidgets import QApplication, QMainWindow, QMessageBox, QStackedWidget, QWidget
+    from ui import dialog_center as DC
+    assert DC.install() and DC.install(), "idempotent"
+    win = QMainWindow()
+    stack = QStackedWidget()
+    win.setCentralWidget(stack)
+    shown, hidden = QWidget(), QWidget()
+    stack.addWidget(shown)
+    stack.addWidget(hidden)
+    win.setGeometry(400, 300, 1200, 800)
+    win.show()
+    win.activateWindow()
+    QApplication.processEvents()
+    target = win.frameGeometry().center()
+    for parent in (hidden, None):
+        box = QMessageBox(QMessageBox.Icon.Information, "✓", "Clip généré avec succès !",
+                          parent=parent)
+        box.show()
+        QApplication.processEvents()
+        c = box.frameGeometry().center()
+        if parent is not None or QApplication.activeWindow() is win:
+            assert abs(c.x() - target.x()) <= 2 and abs(c.y() - target.y()) <= 2, (parent, c, target)
+        box.close()
+        box.deleteLater()
+    win.close()
+    win.deleteLater()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "main.py"), encoding="utf-8") as f:
+        assert "_install_dialog_center()" in f.read()
+    with open(os.path.join(root, "pandora.spec"), encoding="utf-8") as f:
+        assert '"ui.dialog_center"' in f.read()
+
+
+@test
 def retours_essai_soir_27_10_2026():
     """Retours de Matthieu après essai (27/10/2026, soir) : collage sans fond blanc
     + bouton « Retirer le fond » ; texte dicté à la couleur du thème ; menu

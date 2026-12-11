@@ -14,6 +14,8 @@
   run sheet: it now wraps at the edge of the page instead of running off to the right. For
   text already pasted, "Remove background" fixes it too.
 - Projects page with no project: no more "RECENT PROJECTS" title left alone on the left.
+- Messages ("Clip generated successfully", etc.) open in the middle of PANDORA, even when
+  the generation finishes while you are on another page.
 
 ## 2.7.6 · 2026-12-04
 

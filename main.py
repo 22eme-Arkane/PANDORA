@@ -196,6 +196,13 @@ if __name__ == "__main__":
         _install_paste_clean()
     except Exception:
         pass
+    # Fenêtres de message centrées sur PANDORA, même ouvertes depuis un onglet
+    # caché (« vidéo générée » en haut à gauche, constat Matthieu 11/12/2026).
+    try:
+        from ui.dialog_center import install as _install_dialog_center
+        _install_dialog_center()
+    except Exception:
+        pass
     # Dictée vocale d'ORAKLE (27/10/2026) : un micro dans chaque champ de texte
     # modifiable + le raccourci d'ORAKLE. Rien ne s'ouvre (ni micro ni Whisper)
     # avant le premier clic.

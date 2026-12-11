@@ -15,6 +15,8 @@
   ou le conducteur : il revient à la ligne au bord de la page au lieu de partir vers la
   droite. Pour un texte déjà collé, « Retirer le fond » le répare aussi.
 - Page Projets sans aucun projet : plus de titre « PROJETS RÉCENTS » resté seul à gauche.
+- Les messages (« Clip généré avec succès », etc.) s'ouvrent au centre de PANDORA, même
+  quand la génération se termine pendant que tu es sur une autre page.
 
 ## 2.7.6 · 2026-12-04
 

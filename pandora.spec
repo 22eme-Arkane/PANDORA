@@ -175,7 +175,7 @@ a = Analysis(
         # try, moteur importé au premier clic → invisibles à l'analyse statique.
         "ui.dictation", "ui.dictation_panel", "core.dictation",
         # FilmCraft (27/10/2026) : importés dans des corps de fonction.
-        "core.filmcraft", "ui.filmcraft_ui", "ui.language_row", "ui.paste_clean",
+        "core.filmcraft", "ui.filmcraft_ui", "ui.language_row", "ui.paste_clean", "ui.dialog_center",
         # Onglet « 3D » (29/10/2026) : page construite à la demande (ui/lazy_pages),
         # QtWebEngine importé seulement au premier affichage de la vue.
         "ui.page_3d", "ui.scene3d_web", "core.scene3d", "core.scene3d_prompt",
