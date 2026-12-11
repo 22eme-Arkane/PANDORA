@@ -126,6 +126,8 @@ _PER_SECOND.update({
     "gemini-omni-flash-1.1": {"720p": 0.10, "360p": 0.03, "1080p": 0.15, "4k": 0.30},
     "grok-video":        {"720p": 0.07, "480p": 0.05},
     "grok-video-1.5":    {"720p": 0.14, "480p": 0.08, "1080p": 0.25},
+    # MAGI-2 (Sand AI) : 0,10 $/s quelle que soit la sortie (fal, relu le 10/12/2026)
+    "magi-2":            {"1080p": 0.10, "720p": 0.10, "480p": 0.10},
 })
 # $/clip pour les moteurs à durée fixe (facturés à la vidéo). Veo 3.1 et
 # Sora 2 en sont SORTIS le 2026-09-24 : fal les facture à la seconde.

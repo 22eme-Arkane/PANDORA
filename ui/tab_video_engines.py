@@ -1132,6 +1132,8 @@ class TabVideoEngines(QWidget):
         ("Kling O3 Standard — I2V  (first/last frame · $0.084-0.112/s)", "kling_o3std_i2v", True),
         ("Wan 3.0 — T2V  (Alibaba · audio · 2-30 s · $0.05-0.20/s)", "wan30_t2v",   True),
         ("Wan 3.0 — I2V  (first/last frame · audio · 2-30 s)",    "wan30_i2v",      True),
+        ("MAGI-2 — T2V  (Sand AI · audio · 4-30 s · $0.10/s)",   "magi2_t2v",      True),
+        ("MAGI-2 — I2V  (first/last frame · audio · 4-30 s)",     "magi2_i2v",      True),
         ("LTX-2.3 Pro — T2V  (1080p-2160p + audio · $0.08-0.32/s)", "ltx23_t2v",    True),
         ("LTX-2.3 Pro — I2V  (first/last frame · $0.08-0.32/s)",  "ltx23_i2v",      True),
         ("Gemini Omni Flash 1.1 — T2V  (Google · 3-10 s · $0.03-0.30/s)", "gemini11_t2v", True),
@@ -1356,6 +1358,10 @@ class TabVideoEngines(QWidget):
                            note="Wan 3.0 · audio natif · plan-séquence jusqu'à 30 s"),
             _NewEngineForm("i2v", with_image=True, with_end=True, with_audio=True, with_res=True,
                            res_opts=_WAN30_RES, dur=(2, 30, 5), note="Wan 3.0 · première / dernière image · 2-30 s"),
+            _NewEngineForm("t2v", with_audio=True, dur=(4, 30, 5),
+                           note="MAGI-2 · Sand AI · audio synchronisé · jusqu'à 30 s d'un bloc"),
+            _NewEngineForm("i2v", with_image=True, with_end=True, with_audio=True, dur=(4, 30, 5),
+                           note="MAGI-2 · première / dernière image · 4-30 s"),
             _NewEngineForm("t2v", with_audio=True, with_res=True, res_opts=_LTX23_RES, dur=(6, 10, 6),
                            note="LTX-2.3 Pro · 6 / 8 / 10 s · 16:9 ou 9:16"),
             _NewEngineForm("i2v", with_image=True, with_end=True, with_audio=True, with_res=True,
@@ -1598,6 +1604,9 @@ class TabVideoEngines(QWidget):
         elif key in ("wan30_t2v", "wan30_i2v"):
             from api.video_engines import Wan30Worker
             self._worker = Wan30Worker(params)
+        elif key in ("magi2_t2v", "magi2_i2v"):
+            from api.video_engines import Magi2Worker
+            self._worker = Magi2Worker(params)
         elif key in ("ltx23_t2v", "ltx23_i2v"):
             from api.video_engines import LTX23Worker
             self._worker = LTX23Worker(params)

@@ -111,7 +111,7 @@ def clear() -> None:
 #: Seedance se lit dans core/seedance_family (30 s en 2.5). Le Studio
 #: (ui/tab_t2v*) propose ses durées depuis CETTE table : un plan écrit au
 #: storyboard ne dépasse jamais ce que le Studio sait envoyer au même moteur.
-ENGINE_MAX_DURATION = {"wan-3.0": 30, "sora-2": 20, "sora-2-pro": 20,
+ENGINE_MAX_DURATION = {"wan-3.0": 30, "magi-2": 30, "sora-2": 20, "sora-2-pro": 20,
                        "flux-3": 20, "flux-3-draft": 20}
 
 #: Plancher d'un plan au storyboard ; le clamp d'envoi refait le minimum API.

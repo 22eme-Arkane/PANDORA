@@ -59,6 +59,7 @@ _ENGINES = [
     ("Sora 2  (OpenAI · 720p · 4-20 s)",     "sora-2"),
     ("Sora 2 Pro  (OpenAI · 1080p · 4-20 s)", "sora-2-pro"),
     ("Wan 3.0  (Alibaba · audio · 2-30 s)",  "wan-3.0"),
+    ("MAGI-2  (Sand AI · audio · 4-30 s)",   "magi-2"),
     ("PixVerse v6  (éco · 1-15 s)",          "pixverse-v6"),
     ("Gemini Omni Flash 1.1  (Google · 3-10 s)", "gemini-omni-flash-1.1"),
     ("Grok Imagine 1.5  (xAI · 1-15 s)",     "grok-video-1.5"),
@@ -86,7 +87,7 @@ _TEXT_FALLBACK_ENGINES = {"kling-v3-pro", "kling-o3-4k", "veo-3.1", "sora-2",
                           # d'images de référence (image de départ/fin seulement).
                           "kling-o3-pro", "kling-o3-standard", "veo-3.1-fast",
                           "veo-3.1-lite", "sora-2-pro", "wan-3.0", "ltx-2.3",
-                          "gemini-omni-flash-1.1", "grok-video-1.5",
+                          "gemini-omni-flash-1.1", "grok-video-1.5", "magi-2",
                           # Flux 3 : aucun mécanisme de références visuelles →
                           # les fiches sont DÉCRITES en texte, jamais perdues.
                           "flux-3", "flux-3-draft",
@@ -128,6 +129,7 @@ _ENGINE_RESOLUTIONS = {
     "sora-2-pro":        [("720p  (~$0.30/s)", "720p"), ("1080p  (~$0.50/s · 1792×1024)", "1080p"),
                           ("1080p natif  (~$0.70/s · 1920×1080)", "true_1080p")],
     "wan-3.0":           [("720p  (~$0.10/s)", "720p"), ("480p  (~$0.05/s)", "480p"), ("1080p  (~$0.20/s)", "1080p")],
+    "magi-2":            [("1080p  (~$0.10/s · audio)", "1080p")],
     # PixVerse v6 : sans / avec audio.
     "pixverse-v6":       [("720p  (~$0.045-0.06/s)", "720p"), ("1080p  (~$0.09-0.115/s)", "1080p"),
                           ("540p  (~$0.035-0.045/s)", "540p"), ("360p  (~$0.025-0.035/s)", "360p")],
@@ -171,7 +173,7 @@ def _make_ext_worker(model: str, params: dict):
         GeminiOmniFlashWorker, Seedance20MiniWorker, GrokVideoWorker,
         Flux3Worker, H3Worker, H3MaxWorker, H3MaxTurboWorker,
         KlingO3ProWorker, KlingO3StandardWorker, Wan30Worker, LTX23Worker,
-        GeminiOmniFlash11Worker, GrokVideo15Worker,
+        GeminiOmniFlash11Worker, GrokVideo15Worker, Magi2Worker,
     )
     p = dict(params)
     p.setdefault("mode", "t2v")
@@ -225,6 +227,7 @@ def _make_ext_worker(model: str, params: dict):
         "sora-2":            Sora2Worker,
         "sora-2-pro":        Sora2Worker,
         "wan-3.0":           Wan30Worker,
+        "magi-2":            Magi2Worker,
         "ltx-2.3":           LTX23Worker,
         "gemini-omni-flash-1.1": GeminiOmniFlash11Worker,
         "grok-video-1.5":    GrokVideo15Worker,

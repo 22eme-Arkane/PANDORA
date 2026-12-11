@@ -7597,6 +7597,28 @@ def moteurs_fal_relus_24_09_2026_live():
 
 
 @test
+def studio_live_magi2():
+    """Parité Cinéma (10/12/2026) : MAGI-2 (Sand AI) dans le Studio Live et l'onglet
+    Moteurs Live, formulaires alignés par index ; 4-30 s, première / dernière image."""
+    import importlib
+    import api.video_engines as ve
+    import ui.tab_t2v_live as _T
+    assert "magi-2" in [k for _, k in _T._ENGINES]
+    assert "magi-2" in _T._ENGINE_RESOLUTIONS and "magi-2" in _T._TEXT_FALLBACK_ENGINES
+    assert _T._ENGINE_MAX_DURATION["magi-2"] == 30
+    assert isinstance(_T._make_ext_worker("magi-2", {"prompt": "x", "duration": 5}), ve.Magi2Worker)
+    _M = importlib.import_module("ui.tab_video_engines_live")
+    keys = [k for _, k, _ in _M.TabVideoEngines._ENGINES]
+    tab = _M.TabVideoEngines()
+    try:
+        assert len(tab._forms) == len(keys), "Moteurs Live : formulaires désalignés"
+        assert tab._forms[keys.index("magi2_i2v")]._mode == "i2v"
+        assert tab._forms[keys.index("magi2_t2v")]._dur_slider.maximum() == 30
+    finally:
+        tab.deleteLater()
+
+
+@test
 def modifier_clips_live_levres_moteur_et_audio_fichier():
     """Parité Cinéma (25/09/2026) : le lip-sync de « Modifier des clips » Live
     propose le moteur au choix (Sync-3, Kling, PixVerse… avec l'année et la

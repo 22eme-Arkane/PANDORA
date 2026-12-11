@@ -4380,6 +4380,9 @@ _FR_TO_EN: dict[str, str] = {
     "Pitch deck":                   "Pitch deck",
     "Exporter le pitch deck":       "Export the pitch deck",
     'texte seul': 'text only',  # AIODOS natif / distributeurs 30/11/2026
+    "MAGI-2 · Sand AI · audio synchronisé · jusqu'à 30 s d'un bloc": 'MAGI-2 · Sand AI · synced audio · up to 30 s in one take',  # MAGI-2 10/12/2026
+    'MAGI-2 · première / dernière image · 4-30 s': 'MAGI-2 · first / last frame · 4-30 s',  # MAGI-2 10/12/2026
+    'AIODOS — calcul en cours · {time} écoulées': 'AIODOS — computing · {time} elapsed',  # progression AIODOS 10/12/2026
     'fixée par le modèle': 'set by the model',  # AIODOS natif 03/12/2026
     'image → vidéo': 'image → video',  # moteurs AIODOS / ComfyUI 04/12/2026
     'texte → vidéo': 'text → video',  # moteurs AIODOS / ComfyUI 04/12/2026

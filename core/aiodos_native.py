@@ -179,6 +179,12 @@ def resolution_option(key: str) -> tuple[str, str]:
     return (f"{short}p — " + _t("fixée par le modèle"), f"{short}p")
 
 
+def _elapsed(seconds) -> str:
+    """« 12 min » / « 1 h 05 » pour un temps de calcul."""
+    minutes = int(seconds or 0) // 60
+    return f"{minutes // 60} h {minutes % 60:02d}" if minutes >= 60 else f"{minutes} min"
+
+
 def run(key: str, prompt: str, *, seconds: float = 5.0, ratio: str = "16:9", seed=None,
         negative: str = "", label: str = "PANDORA", dest_dir: str | None = None,
         progress=None, is_cancelled=None) -> dict:
@@ -222,8 +228,14 @@ def run(key: str, prompt: str, *, seconds: float = 5.0, ratio: str = "16:9", see
         for ev in job.watch(cancel=is_cancelled):
             if ev.kind == "job":
                 p = ev.job.progress
-                say(p.percent, f"AIODOS — {p.message}" if p.message
-                    else _t("AIODOS — calcul en cours…"))
+                msg = f"AIODOS — {p.message}" if p.message else _t("AIODOS — calcul en cours…")
+                # Une vidéo longue (Wan 2.2 5B en 1280 × 704 : ~35 min sur une carte de 8 Go)
+                # restait muette à 0 % (constat du 04/12/2026) : le temps écoulé, toujours,
+                # et les pas quand AIODOS les dit (AIODOS 1.0.2, imaging/steps).
+                if ev.job.status == "in_progress" and not p.eta_s and (p.elapsed_s or 0) >= 60:
+                    msg = _t("AIODOS — calcul en cours · {time} écoulées").format(
+                        time=_elapsed(p.elapsed_s)) + (f" · {p.message}" if p.message else "")
+                say(p.percent, msg)
             elif ev.kind == "unreachable":
                 say(None, _t("AIODOS ne répond plus — nouvel essai…"))
         if job.status == "cancelled":

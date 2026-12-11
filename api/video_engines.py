@@ -16,6 +16,7 @@ de chaque endpoint ; les prix sont ceux publiés ce jour-là, à revérifier) :
   - Veo 3.1 T2V/I2V          : fal-ai/veo3.1[/fast|/lite][/image-to-video]         — $0.20-0.60/s (Pro)
   - Sora 2 T2V/I2V           : fal-ai/sora-2/{text,image}-to-video[/pro]           — $0.10/s (Pro 0.30-0.70)
   - Wan 3.0 T2V/I2V          : alibaba/wan-3.0/{text,image}-to-video               — $0.05-0.20/s
+  - MAGI-2 T2V/I2V           : sand-ai/magi-2/{text,image}-to-video                — $0.10/s
   - LTX-2 / LTX-2.3          : fal-ai/ltx-2[.3]/{text,image}-to-video              — $0.06-0.32/s
   - Gemini Omni Flash 1.1    : google/gemini-omni-flash/v1.1/{text,image}-to-video — $0.03-0.30/s
   - Grok Imagine 1.5         : xai/grok-imagine-video/v1.5/{text,image}-to-video   — $0.08-0.25/s
@@ -1801,6 +1802,38 @@ class Wan30Worker(_SimpleFalVideoWorker):
     DUR_MIN, DUR_MAX = 2, 30
     DUR_STR         = False
     DEFAULT_DUR     = 5
+
+
+class Magi2Worker(_SimpleFalVideoWorker):
+    """MAGI-2 (Sand AI, fal 2026-11-30) — T2V + I2V (première/dernière image), 4 à 30 s
+    d'un bloc, audio synchronisé, 0,10 $/s (tarif fal relu le 10/12/2026). Contrat relevé
+    sur le schéma OpenAPI de fal : image de départ `image_url`, `end_image_url`,
+    `generate_audio`, `aspect_ratio` (21:9 … 9:16), `seed` ; bornes 4-30 s lues dans le
+    rejet 422 de fal. Aucun champ `resolution` (sortie 1080p) ; la référence-vidéo et
+    l'audio de référence (reference-to-video) ne partent pas encore du Studio."""
+    ENDPOINT_T2V    = "sand-ai/magi-2/text-to-video"
+    ENDPOINT_I2V    = "sand-ai/magi-2/image-to-video"
+    MODEL           = "magi-2"
+    PRICE_PER_S     = 0.10
+    AUDIO           = True
+    END_FRAME       = True
+    SEND_RATIO      = True
+    RATIOS          = ("16:9", "21:9", "4:3", "1:1", "3:4", "9:16")
+    SEND_DURATION   = True
+    DUR_MIN, DUR_MAX = 4, 30
+    DUR_STR         = False
+    DEFAULT_DUR     = 5
+
+    def _extra_args(self, mode: str) -> dict:
+        """La seed, quand le plan en impose une (reprise d'un plan) ; sinon fal tire."""
+        seed = self.params.get("seed")
+        if isinstance(seed, bool) or seed in (None, ""):
+            return {}
+        try:
+            seed = int(seed)
+        except (TypeError, ValueError):
+            return {}
+        return {"seed": seed} if 0 <= seed <= 4294967295 else {}
 
 
 class Hailuo23Worker(_SimpleFalVideoWorker):

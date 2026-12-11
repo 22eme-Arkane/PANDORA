@@ -14793,6 +14793,128 @@ def aiodos_distributeur_et_modeles_natifs():
 
 
 @test
+def magi2_moteur_et_attente_aiodos_lisible():
+    """Demande Matthieu (10/12/2026) : « rajoute MAGI-2 » (Sand AI, sur fal depuis le
+    30/11/2026) — T2V + I2V première/dernière image, 4-30 s, audio, 0,10 $/s, aux deux
+    endroits des deux éditions ; contrat lu sur le schéma OpenAPI de fal (image_url,
+    end_image_url, generate_audio, aspect_ratio 21:9…9:16, seed, aucun « resolution »).
+    Et le constat du 04/12/2026 : une vidéo Wan 2.2 de 35 min via AIODOS restait muette à
+    0 % ; le Studio dit désormais le temps écoulé tant qu'AIODOS ne donne pas ses pas."""
+    import importlib, shutil, sys, tempfile, types
+    import api.video_engines as ve
+    from core import pricing, engine_caps, target_engine
+    M = ve.Magi2Worker
+    assert M.ENDPOINT_T2V == "sand-ai/magi-2/text-to-video"
+    assert M.ENDPOINT_I2V == "sand-ai/magi-2/image-to-video"
+    assert M.IMAGE_FIELD == "image_url" and M.AUDIO_FIELD == "generate_audio" and M.END_FRAME
+    assert not M.SEND_RESOLUTION, "fal n'a pas de champ resolution pour MAGI-2"
+    w = M({"prompt": "x"})
+    assert w._snap_duration(45) == 30 and w._snap_duration(2) == 4
+    assert w._ratio_arg("21:9") == "21:9" and w._ratio_arg("3:2") == "16:9"
+    assert M({"seed": 891})._extra_args("t2v") == {"seed": 891}
+    assert M({"seed": True})._extra_args("t2v") == {} and M({"seed": -1})._extra_args("t2v") == {}
+    assert M({"seed": "abc"})._extra_args("t2v") == {} and M({})._extra_args("t2v") == {}
+    assert pricing.price_per_second("magi-2-t2v", "1080p") == 0.10
+    assert engine_caps.workflow_compatible("magi-2") and engine_caps.ENGINE_CAPS["magi-2"]["end_frame"]
+    assert target_engine.ENGINE_MAX_DURATION["magi-2"] == 30
+
+    # La requête réellement envoyée à fal (fal_client simulé, rien ne part)
+    sent, tmp = [], tempfile.mkdtemp()
+    fake_fal = types.SimpleNamespace(
+        subscribe=lambda ep, arguments: sent.append((ep, dict(arguments))) or
+        {"video": {"url": "https://fal.media/x.mp4"}, "seed": 5},
+        upload_file=lambda p: "https://cdn/" + os.path.basename(p))
+    import requests as _rq
+    saved = sys.modules.get("fal_client"), _rq.get, ve._video_output_dir
+    sys.modules["fal_client"] = fake_fal
+    _rq.get = lambda url, timeout=0: types.SimpleNamespace(content=b"\x00\x00\x00\x18ftypmp42")
+    ve._video_output_dir = lambda cfg=None: tmp
+    try:
+        out, fails = [], []
+        wk = M({"prompt": "A lighthouse in the fog", "prompt_is_final": True, "duration": 12,
+                "aspect_ratio": "9:16", "seed": 891, "generate_audio": False})
+        wk.finished.connect(out.append)
+        wk.failed.connect(fails.append)
+        wk._real("cle-de-test")
+        assert not fails and out, fails
+        ep, args = sent[-1]
+        assert ep == "sand-ai/magi-2/text-to-video", ep
+        assert args == {"prompt": "A lighthouse in the fog", "aspect_ratio": "9:16",
+                        "duration": 12, "generate_audio": False, "seed": 891}, args
+        assert abs(out[0]["credits_used"] - 1.2) < 1e-9 and out[0]["model"] == "magi-2-t2v"
+        wk = M({"prompt": "go", "prompt_is_final": True, "mode": "i2v", "duration": 6,
+                "image_url": "https://cdn/a.png", "end_image_url": "https://cdn/b.png"})
+        wk.failed.connect(fails.append)
+        wk._real("cle-de-test")
+        ep, args = sent[-1]
+        assert not fails and ep == "sand-ai/magi-2/image-to-video", (fails, ep)
+        assert args["image_url"] == "https://cdn/a.png" and args["end_image_url"] == "https://cdn/b.png"
+        assert "start_image_url" not in args and "resolution" not in args, args
+    finally:
+        if saved[0] is None:
+            sys.modules.pop("fal_client", None)
+        else:
+            sys.modules["fal_client"] = saved[0]
+        _rq.get, ve._video_output_dir = saved[1], saved[2]
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    # Les deux Studios et les deux onglets Moteurs (formulaires alignés par index)
+    import ui.tab_t2v as _T, ui.tab_t2v_live as _TL
+    for mod in (_T, _TL):
+        assert "magi-2" in [k for _, k in mod._ENGINES], mod.__name__
+        assert "magi-2" in mod._ENGINE_RESOLUTIONS and "magi-2" in mod._TEXT_FALLBACK_ENGINES
+        assert mod._ENGINE_MAX_DURATION["magi-2"] == 30
+        assert isinstance(mod._make_ext_worker("magi-2", {"prompt": "x"}), M)
+    for modname in ("ui.tab_video_engines", "ui.tab_video_engines_live"):
+        m = importlib.import_module(modname)
+        keys = [k for _, k, _ in m.TabVideoEngines._ENGINES]
+        assert "magi2_t2v" in keys and "magi2_i2v" in keys, modname
+        tab = m.TabVideoEngines()
+        try:
+            assert len(tab._forms) == len(keys), f"{modname}: formulaires désalignés"
+            f_t, f_i = tab._forms[keys.index("magi2_t2v")], tab._forms[keys.index("magi2_i2v")]
+            assert f_t._mode == "t2v" and f_i._mode == "i2v"
+            assert f_t._dur_slider.minimum() == 4 and f_t._dur_slider.maximum() == 30
+        finally:
+            tab.deleteLater()
+    from core.i18n import _FR_TO_EN
+    assert "MAGI-2 · première / dernière image · 4-30 s" in _FR_TO_EN
+
+    # AIODOS sans pas (version 1.0.1) : le Studio dit le temps écoulé au lieu d'un 0 % muet
+    from core import aiodos as AD, aiodos_native as AN
+    msgs = []
+    job = types.SimpleNamespace(status="in_progress", id="job_x", units=(), error=None)
+    prog = types.SimpleNamespace(percent=0, message="0 sur 1 · 1 en cours sur 1 machine",
+                                 eta_s=None, elapsed_s=725)
+
+    def watch(cancel=None):
+        yield types.SimpleNamespace(kind="job", job=types.SimpleNamespace(
+            status="in_progress", progress=prog))
+        job.status = "cancelled"
+    job.watch = watch
+    client = types.SimpleNamespace(native=types.SimpleNamespace(
+        submit=lambda *a, **k: job))
+    saved_an = AN.ready, AN.describe, AD.client, AD.job_where
+    AN.ready = lambda: (True, "")
+    AN.describe = lambda key: {"id": "wan2.2-ti2v-5b", "label": "Wan 2.2 TI2V 5B", "fps": 24,
+                               "frames": {"base": 1, "step": 4, "max": 121},
+                               "sizes": [{"width": 1280, "height": 704}], "license_accepted": True}
+    AD.client = lambda: client
+    AD.job_where = lambda where: None
+    try:
+        try:
+            AN.run("aiodos:wan2.2-ti2v-5b", "x", progress=lambda p, m: msgs.append((p, m)))
+            raise AssertionError("annulé : CANCELLED attendu")
+        except RuntimeError as e:
+            assert str(e) == AN.CANCELLED, e
+    finally:
+        AN.ready, AN.describe, AD.client, AD.job_where = saved_an
+    said = [m for _p, m in msgs if "écoulées" in m]
+    assert said and "12 min" in said[0] and "0 sur 1" in said[0], msgs
+    assert AN._elapsed(3900) == "1 h 05"
+
+
+@test
 def comfyui_une_entree_et_son_gabarit():
     """Demande Matthieu (22/10/2026) : « une très longue liste de ComfyUI ;
     j'aimerais juste un réglage ComfyUI et pouvoir choisir le moteur ». Dans
