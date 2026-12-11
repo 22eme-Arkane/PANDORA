@@ -126,8 +126,12 @@ class DistributorPicker(QWidget):
 
     def refresh(self, engine: str, resolution: str, seconds: float, audio: bool = True,
                 engine_label: str = "", avail: dict | None = None):
-        """Reconstruit le menu (ordre de priorité, prix du plan courant) et
-        l'explication de qui servira quoi."""
+        """Reconstruit le menu (prix du plan courant) et l'explication de qui
+        servira quoi. Le menu garde un ORDRE FIXE (fal, BytePlus, Runware, PiAPI,
+        puis AIODOS et ComfyUI) : il suivait l'ordre de priorité, et le distributeur
+        choisi passant en tête, la liste se réordonnait à chaque clic (constat
+        Matthieu du 11/12/2026). La priorité de bascule, elle, ne change pas : elle
+        est dite par la ligne « Ordre : … » sous le menu."""
         from core import media_provider as mp
         from core.config import load_config
         cfg = load_config()
@@ -138,21 +142,24 @@ class DistributorPicker(QWidget):
         try:
             self.combo.clear()
             model = self.combo.model()
-            for rank, pid in enumerate(enabled + off, start=1):
+            known = enabled + off
+            fixed = [p for p in mp.ORDER if p in known] + [p for p in known
+                                                           if p not in mp.ORDER]
+            for pid in fixed:
                 q = quotes.get(pid) or {}
                 short = mp.provider_short(pid)
                 if pid in off:
                     text = f"{short}  —  {translate('désactivé (Paramètres)')}"
                 elif pid != "fal" and not q.get("has_key"):
-                    text = f"{rank}. {short}  —  {translate('clé manquante (Paramètres)')}"
+                    text = f"{short}  —  {translate('clé manquante (Paramètres)')}"
                 elif not q.get("supported"):
-                    text = f"{rank}. {short}  —  {translate('ne vend pas ce moteur')}"
+                    text = f"{short}  —  {translate('ne vend pas ce moteur')}"
                 elif _known_refusal(pid, engine, cfg):
-                    text = f"{rank}. {short}  —  {_known_refusal(pid, engine, cfg)}"
+                    text = f"{short}  —  {_known_refusal(pid, engine, cfg)}"
                 elif q.get("cost") is not None:
-                    text = f"{rank}. {short}  —  ≈ ${q['cost']:.2f}  ({seconds:g} s)"
+                    text = f"{short}  —  ≈ ${q['cost']:.2f}  ({seconds:g} s)"
                 else:
-                    text = f"{rank}. {short}"
+                    text = f"{short}"
                 self.combo.addItem(text, pid)
                 if pid in off and isinstance(model, QStandardItemModel):
                     it = model.item(self.combo.count() - 1)

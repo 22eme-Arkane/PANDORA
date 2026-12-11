@@ -13547,9 +13547,16 @@ def byteplus_modele_non_active_detecte_et_contourne_05_10_2026():
         assert av["text"] == "runware" and "non activé" in av["why_text"], av
         pk = DistributorPicker()
         pk.refresh("seedance-2.5", "1080p", 15, avail=av)
-        first = pk.combo.itemText(0)
+        first = pk.combo.itemText(pk.combo.findData("byteplus"))
         assert "BytePlus" in first and ("Seedance non activé" in first
                                         or "Seedance not activated" in first), first
+        # Ordre FIXE du menu (constat Matthieu 11/12/2026 : il se réordonnait à
+        # chaque choix) : fal, BytePlus, Runware, PiAPI quel que soit l'ordre de
+        # priorité, sans numéro de rang ; la priorité reste dite par « Ordre : ».
+        ids = [pk.combo.itemData(i) for i in range(pk.combo.count())]
+        assert ids[:4] == ["fal", "byteplus", "runware", "piapi"], ids
+        assert not pk.combo.itemText(0)[:1].isdigit(), pk.combo.itemText(0)
+        assert "BytePlus → Runware" in pk.hint.text(), pk.hint.text()
         assert "Runware" in pk.hint.text(), pk.hint.text()
         pk.deleteLater()
     finally:
