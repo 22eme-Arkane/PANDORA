@@ -93,6 +93,8 @@ All versions: [Releases](../../releases)
 - **A long AIODOS video no longer looks stuck**: while it computes, PANDORA shows the time
   elapsed, and with AIODOS 1.0.2 the real progress ("step 17 of 20", time left, then
   decoding).
+- The Studio's **Distributor** menu now keeps a fixed order: it used to reorder itself at
+  every choice. The fallback priority is still shown under the menu.
 
 ---
 

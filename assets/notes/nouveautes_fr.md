@@ -6,6 +6,9 @@
   le temps écoulé, et avec AIODOS 1.0.2 l'avancement réel (« pas 17 sur 20 », temps
   restant, puis décodage). Une vidéo Wan 2.2 en 720p peut demander plus d'une demi-heure
   sur un PC portable.
+- Le menu **Distributeur** du Studio garde toujours le même ordre (fal, BytePlus, Runware,
+  PiAPI, AIODOS, ComfyUI) : il se réordonnait à chaque choix. La priorité de bascule reste
+  indiquée sous le menu.
 
 ## 2.7.6 · 2026-12-04
 
