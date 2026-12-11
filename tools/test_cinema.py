@@ -222,7 +222,9 @@ def edition_cinema_only():
     # Studio, modèles d'AIODOS listés hors ligne, bandeau AIODOS, page Projets vide centrée.
     # Version 2.7.6 (2026-12-04) : sous AIODOS, gabarits ComfyUI seulement si un ComfyUI
     # lui est accordé ; pas de « Réessayer avec » payant pour un moteur gratuit.
-    assert VERSION.split("-")[0] == "2.7.6", f"version attendue 2.7.6[-suffixe], lue {VERSION}"
+    # Version 2.7.7 (2026-12-11) : MAGI-2 (Sand AI) dans les deux éditions, attente AIODOS
+    # lisible (temps écoulé, pas du calcul relayés par AIODOS 1.0.2).
+    assert VERSION.split("-")[0] == "2.7.7", f"version attendue 2.7.7[-suffixe], lue {VERSION}"
     # ── UN SEUL numéro de version dans tout le produit ────────────────────────
     # Chaque endroit qui recopie le numéro à la main finit par diverger : la 2.0.0
     # est partie en build avec une charte d'utilisation estampillée 1.3.5, un .app

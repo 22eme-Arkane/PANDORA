@@ -1,3 +1,11 @@
+## 2.7.7 · 2026-12-11
+
+- **MAGI-2 (Sand AI)** in the AI Studio of both editions: video with sound, 4 to 30 s,
+  from text or an image, with an optional end frame (about $0.10/s via fal.ai).
+- **A long AIODOS video no longer looks stuck**: while it computes, PANDORA shows the time
+  elapsed, and with AIODOS 1.0.2 the real progress ("step 17 of 20", time left, then
+  decoding). A 720p Wan 2.2 video can take more than half an hour on a laptop.
+
 ## 2.7.6 · 2026-12-04
 
 - **Under AIODOS, only what can run**: the ComfyUI templates (MiniMax H3, Wan 2.2, Kandinsky…)

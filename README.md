@@ -76,13 +76,23 @@ each version's news shown right inside the application.
 
 ## Download
 
-**[⬇ Download PANDORA v2.7.6 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.6/PANDORA_Setup_2.7.6.exe)**
+**[⬇ Download PANDORA v2.7.7 for Windows](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.7/PANDORA_Setup_2.7.7.exe)**
 
-**[⬇ Download PANDORA v2.7.6 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.6/PANDORA_2.7.6.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
+**[⬇ Download PANDORA v2.7.7 for macOS](https://github.com/22eme-Arkane/PANDORA/releases/download/v2.7.7/PANDORA_2.7.7.dmg)** *(Apple Silicon — see [Installation](#installation) for the first launch)*
 
 All versions: [Releases](../../releases)
 
 🌐 **Official 22eme ARKANE website: [22eme-arkane.com](https://22eme-arkane.com)**
+
+---
+
+## What's new in v2.7.7
+
+- **MAGI-2 (Sand AI)** in the AI Studio of both editions: video with sound, 4 to 30 s,
+  from text or an image, with an optional end frame (about $0.10/s via fal.ai).
+- **A long AIODOS video no longer looks stuck**: while it computes, PANDORA shows the time
+  elapsed, and with AIODOS 1.0.2 the real progress ("step 17 of 20", time left, then
+  decoding).
 
 ---
 
@@ -996,7 +1006,7 @@ per-engine mood prompts, same fixes.
 
 ### Windows
 
-1. Download `PANDORA_Setup_2.7.6.exe` from the link above and run it
+1. Download `PANDORA_Setup_2.7.7.exe` from the link above and run it
 2. If Windows shows *"Windows protected your PC"* (SmartScreen), click
    **More info** then **Run anyway** — the app is not code-signed yet
 3. Follow the installer and accept the Terms of Use
@@ -1004,7 +1014,7 @@ per-engine mood prompts, same fixes.
 
 ### macOS
 
-1. Download `PANDORA_2.7.6.dmg` from the link above
+1. Download `PANDORA_2.7.7.dmg` from the link above
 2. Open the DMG and drag **PANDORA** into **Applications**
 3. **First launch** — macOS will claim that *"PANDORA is damaged and can't be
    opened"*. **The app is not damaged** — macOS blocks apps that are not
