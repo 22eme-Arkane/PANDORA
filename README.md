@@ -86,6 +86,21 @@ All versions: [Releases](../../releases)
 
 ---
 
+## Video tutorials
+
+Full step-by-step tutorials, hosted by Luciana — subtitles in 12 languages
+(English, French, Spanish, Portuguese, German, Italian, Japanese, Chinese, Korean,
+Russian, Arabic, Hindi).
+
+| Edition | English | Français |
+|---|---|---|
+| **Cinema** — from script to film | [▶ Watch (11 min)](https://www.youtube.com/watch?v=ECrGhoPYn8E) | [▶ Regarder (11 min)](https://www.youtube.com/watch?v=fPVmDGubuuM) |
+| **Live** — VJ loops and projection mapping | [▶ Watch (5 min)](https://www.youtube.com/watch?v=OXt7qtq1c7w) | [▶ Regarder (5 min)](https://www.youtube.com/watch?v=C4vFTjo2gMQ) |
+
+All tutorials: [PANDORA playlist on YouTube](https://www.youtube.com/playlist?list=PLNiRTvtEm7WHF-gTDhCGzhNA7GlbuLm6G)
+
+---
+
 ## What's new in v2.7.7
 
 - **MAGI-2 (Sand AI)** in the AI Studio of both editions: video with sound, 4 to 30 s,
